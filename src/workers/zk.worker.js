@@ -7,6 +7,7 @@ import acvmWasm from '@noir-lang/acvm_js/web/acvm_js_bg.wasm?url';
 import noircWasm from '@noir-lang/noirc_abi/web/noirc_abi_wasm_bg.wasm?url';
 import circuit from '../crypto/norm_bound.json';
 import { makeUpdates } from '../data/updates.js';
+import { previewFromBytes, previewFromHex } from '../eventlog.js';
 import { VECTOR_LENGTH, executeNorm, circuitSquaredNorm, boundSquared } from '../crypto/zk-norm.js';
 
 const SRS_POINTS = 2 ** 16; // the circuit has 28,680 gates (2^15 after padding)
@@ -56,7 +57,7 @@ self.onmessage = async ({ data }) => {
   try {
     const { bound, cheatFactor, seed } = data;
     const { noir, backend, api, threads, setupMs } = await setup(send);
-    const values = makeUpdates(1, VECTOR_LENGTH, seed)[0];
+    const values = data.values ? Float64Array.from(data.values) : makeUpdates(1, VECTOR_LENGTH, seed)[0];
     const norm = Math.sqrt(values.reduce((s, v) => s + v * v, 0));
     const result = { threads, setupMs, bound, norm, vectorLength: VECTOR_LENGTH };
 
@@ -68,7 +69,7 @@ self.onmessage = async ({ data }) => {
     result.commitment = honest.commitment;
     result.squaredNormUnits = circuitSquaredNorm(honest.q);
     result.boundUnits = boundSquared(bound);
-    send('event', { event: { from: 'client-1', to: 'server', kind: 'commitment', technique: 'zk', label: 'commitment to Δ₁ (hash)', bytes: 32, readableBy: [] } });
+    send('event', { event: { from: 'client-1', to: 'server', kind: 'commitment', technique: 'zk', label: 'commitment to Δ₁ (hash)', bytes: 32, readableBy: [], preview: previewFromHex(honest.commitment), step: 1 } });
 
     send('progress', { text: 'Honest client: generating the proof…' });
     t0 = performance.now();
@@ -76,7 +77,7 @@ self.onmessage = async ({ data }) => {
     result.proveMs = performance.now() - t0;
     result.proofBytes = proof.proof.length;
     result.proofPreview = hex(proof.proof.slice(0, 24));
-    send('event', { event: { from: 'client-1', to: 'server', kind: 'proof', technique: 'zk', label: '‖Δ₁‖ ≤ B proof', bytes: proof.proof.length, readableBy: [] } });
+    send('event', { event: { from: 'client-1', to: 'server', kind: 'proof', technique: 'zk', label: '‖Δ₁‖ ≤ B proof', bytes: proof.proof.length, readableBy: [], preview: previewFromBytes(proof.proof, 64), step: 2 } });
 
     send('progress', { text: 'Server: verifying the proof…' });
     t0 = performance.now();
@@ -84,6 +85,7 @@ self.onmessage = async ({ data }) => {
     result.verifyMs = performance.now() - t0;
     // The proof's public outputs must contain the client's posted commitment.
     result.commitmentMatches = proof.publicInputs.some((x) => BigInt(x) === BigInt(honest.commitment));
+    send('event', { event: { from: 'server', to: 'server', kind: 'result', technique: 'zk', label: result.honestVerified ? 'proof checked: accepted' : 'proof checked: rejected', bytes: 0, readableBy: ['everyone'], step: 2 } });
 
     // Tampered proof: flip one byte; the server must reject it.
     const bad = { proof: Uint8Array.from(proof.proof), publicInputs: [...proof.publicInputs] };
@@ -105,7 +107,7 @@ self.onmessage = async ({ data }) => {
       result.cheatBlocked = true;
       result.cheatMessage = String(e.message || e).slice(0, 80);
     }
-    send('event', { event: { from: 'client-2', to: 'server', kind: 'proof', technique: 'zk', label: result.cheatBlocked ? 'no valid proof possible (norm too large)' : 'proof?', bytes: 0, readableBy: [] } });
+    send('event', { event: { from: 'client-2', to: 'server', kind: 'proof', technique: 'zk', label: result.cheatBlocked ? 'no valid proof possible (norm too large)' : 'proof?', bytes: 0, readableBy: [], step: 3 } });
     send('done', { result });
   } catch (err) {
     send('error', { message: err.message || String(err) });

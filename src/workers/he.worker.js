@@ -14,7 +14,7 @@ self.onmessage = async ({ data }) => {
   const send = (type, payload) => self.postMessage({ type, ...payload });
   try {
     const { scheme, clients, d, keyBits, polyDegree, seed } = data;
-    const updates = makeUpdates(clients, d, seed);
+    const updates = data.updates ? data.updates.map((u) => Float64Array.from(u)) : makeUpdates(clients, d, seed);
     const expected = plainSum(updates);
     const opts = { onEvent: (e) => send('event', { event: e }), onProgress: (text) => send('progress', { text }) };
     let res;

@@ -1,4 +1,6 @@
 // paillier-agg.js — encrypted aggregation with Paillier (additively homomorphic encryption).
+import { previewFromBigInt, previewFromValues } from '../eventlog.js';
+
 // Updates are turned into integers (fixed point), several are PACKED into one big plaintext,
 // encrypted, added as ciphertexts by the server, and only the key holder decrypts the sum.
 
@@ -69,7 +71,7 @@ export async function paillierAggregate(paillier, updates, { keyBits = 2048, onE
   t.keygenMs = performance.now() - t0;
   const layout = packingLayout(publicKey.bitLength, clients);
   const ctBytes = ciphertextBytes(publicKey);
-  onEvent({ from: 'key-holder', to: 'all-clients', kind: 'key', technique: 'paillier', label: 'Public key', bytes: Math.ceil(publicKey.bitLength / 8), readableBy: ['everyone'] });
+  onEvent({ from: 'key-holder', to: 'all-clients', kind: 'key', technique: 'paillier', label: 'Public key', bytes: Math.ceil(publicKey.bitLength / 8), readableBy: ['everyone'], preview: previewFromBigInt(publicKey.n), step: 0 });
 
   // 1. Each client packs and encrypts its update.
   t0 = performance.now();
@@ -80,7 +82,7 @@ export async function paillierAggregate(paillier, updates, { keyBits = 2048, onE
     const cts = pack(updates[c], layout).map((p) => publicKey.encrypt(p));
     encryptions += cts.length;
     encrypted.push(cts);
-    onEvent({ from: `client-${c + 1}`, to: 'server', kind: 'ciphertext', technique: 'paillier', label: `Enc(Δ${c + 1}): ${cts.length} ciphertexts`, bytes: cts.length * ctBytes, readableBy: ['key-holder'] });
+    onEvent({ from: `client-${c + 1}`, to: 'server', kind: 'ciphertext', technique: 'paillier', label: `Enc(Δ${c + 1}): ${cts.length} ciphertexts`, bytes: cts.length * ctBytes, readableBy: ['key-holder'], preview: previewFromBigInt(cts[0]), step: 1 });
     await new Promise((r) => setTimeout(r, 0)); // let progress messages through
   }
   t.encryptMs = performance.now() - t0;
@@ -90,7 +92,7 @@ export async function paillierAggregate(paillier, updates, { keyBits = 2048, onE
   t0 = performance.now();
   const sums = encrypted[0].map((_, k) => publicKey.addition(...encrypted.map((cts) => cts[k])));
   t.addMs = performance.now() - t0;
-  onEvent({ from: 'server', to: 'key-holder', kind: 'ciphertext', technique: 'paillier', label: `Enc(ΣΔ): ${sums.length} ciphertexts`, bytes: sums.length * ctBytes, readableBy: ['key-holder'] });
+  onEvent({ from: 'server', to: 'key-holder', kind: 'ciphertext', technique: 'paillier', label: `Enc(ΣΔ): ${sums.length} ciphertexts`, bytes: sums.length * ctBytes, readableBy: ['key-holder'], preview: previewFromBigInt(sums[0]), step: 2 });
 
   // 3. The key holder decrypts only the sum.
   onProgress('Key holder: decrypting the sum…');
@@ -98,7 +100,7 @@ export async function paillierAggregate(paillier, updates, { keyBits = 2048, onE
   const plain = sums.map((c) => privateKey.decrypt(c));
   t.decryptMs = performance.now() - t0;
   const sum = unpackSum(plain, d, clients, layout);
-  onEvent({ from: 'key-holder', to: 'server', kind: 'result', technique: 'paillier', label: 'ΣΔ (decrypted sum)', bytes: d * 4, readableBy: ['server', 'key-holder'] });
+  onEvent({ from: 'key-holder', to: 'server', kind: 'result', technique: 'paillier', label: 'ΣΔ (decrypted sum)', bytes: d * 4, readableBy: ['server', 'key-holder'], preview: previewFromValues(sum.map((v) => v / clients)), step: 3 });
 
   return {
     sum, layout, timings: t, encryptions,

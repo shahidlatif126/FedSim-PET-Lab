@@ -6,7 +6,7 @@ self.onmessage = async ({ data }) => {
   const send = (type, payload) => self.postMessage({ type, ...payload });
   try {
     const { clients, d, n, t, dropouts, seed } = data;
-    const updates = makeUpdates(clients, d, seed);
+    const updates = data.updates ? data.updates.map((u) => Float64Array.from(u)) : makeUpdates(clients, d, seed);
     const expected = plainSum(updates);
     const res = await shamirAggregate(updates, {
       n, t, dropouts,

@@ -26,15 +26,23 @@
   <div class="env-bar" id="env"></div>
 
   <nav class="tabs" role="tablist">
-    <button role="tab" class="tab active" data-tab="he">1 · Homomorphic Encryption</button>
-    <button role="tab" class="tab" data-tab="smpc">2 · Secret Sharing (SMPC)</button>
-    <button role="tab" class="tab" data-tab="zk">3 · Zero-Knowledge Proofs</button>
+    <button role="tab" class="tab active" data-tab="threats">Threat Model Builder</button>
+    <button role="tab" class="tab" data-tab="playground">Protocol Playground</button>
+    <button role="tab" class="tab" data-tab="he">Encryption (HE)</button>
+    <button role="tab" class="tab" data-tab="smpc">Secret Sharing</button>
+    <button role="tab" class="tab" data-tab="zk">Zero-Knowledge</button>
     <a class="tab link" href="./tests.html">Self-tests</a>
   </nav>
 
   <main>
+    <!-- ============ Threat Model Builder ============ -->
+    <section class="panel active" id="panel-threats"></section>
+
+    <!-- ============ Protocol Playground ============ -->
+    <section class="panel" id="panel-playground"></section>
+
     <!-- ============ HE ============ -->
-    <section class="panel active" id="panel-he">
+    <section class="panel" id="panel-he">
       <div class="intro">
         <h2>Encrypted aggregation</h2>
         <p>Each client encrypts its model update with a public key. The server adds the ciphertexts
@@ -102,13 +110,13 @@
     </section>
 
     <!-- ============ shared message log ============ -->
-    <section class="log-panel">
+    <section class="log-panel" id="log-panel" hidden>
       <div class="log-head">
         <h2>Message log <small id="log-count"></small></h2>
         <label>Show <select id="log-filter"><option value="all">all techniques</option><option value="paillier">Paillier</option><option value="ckks">CKKS</option><option value="shamir">Shamir</option><option value="zk">ZK proofs</option></select></label>
         <label>View as <select id="log-viewer">
           <option value="server">the server</option><option value="key-holder">the key holder</option>
-          <option value="party-1">aggregation party 1</option><option value="outsider">an eavesdropper</option></select></label>
+          <option value="party-1">aggregation party 1</option><option value="eavesdropper">an eavesdropper</option></select></label>
         <button class="secondary" id="log-clear">Clear</button>
       </div>
       <p class="hint">Every message the protocols send is recorded here. “Can read it?” shows whether the chosen viewer learns the message's <em>content</em> — not just that bytes went past.</p>
@@ -119,6 +127,8 @@
   </main>
 
   <footer>
+    <p class="notice">Educational tool. The cryptography comes from established libraries, but the protocols are simplified for
+      teaching and have not been audited: never use them to protect real data.</p>
     FedSim Studio · PET Lab — an open teaching resource. Developed by Shahid Latif.
     Companion to <a href="https://shahidlatif126.github.io/FedSim-Studio/">FedSim Studio</a>.
   </footer>

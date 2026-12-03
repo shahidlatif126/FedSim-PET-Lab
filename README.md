@@ -17,17 +17,30 @@ The PET Lab lets students run real privacy-enhancing cryptography on federated-l
 updates and see what every party can and cannot learn. All computation happens in the
 student's browser. Nothing is uploaded and there is no server.
 
-This first release contains the three technical foundations of the lab, each working end to end:
+The lab is organised as **dashboards** (the tabs on the page) and **labs** (worksheets that use them).
 
-| Lab | What students do | What it shows |
+| Dashboard | What students do |
+|---|---|
+| **Threat Model Builder** | Pick a scenario (hospitals, phones, banks) or tick threats; build a stack from 11 techniques; see a threats × techniques coverage matrix with a reason in every cell, conflict warnings, costs and a suggested stack |
+| **Protocol Playground** | Run one round (no protection, Paillier, CKKS, Shamir, ZK proof) with four clients and replay it message by message on a sequence chart; tick parties in the **attacker's view** (alone or colluding, with or without TLS) and everything they cannot read turns grey; click any message to see its bytes as a picture |
+| **Encryption (HE)** | Encrypt 10 clients' updates with **Paillier** or **CKKS** (Microsoft SEAL), add them as ciphertexts, decrypt only the sum; compare cost, size and precision |
+| **Secret Sharing** | Split updates into **Shamir shares** across *n* parties, drop parties out, rebuild the sum from any *t*; see that *t − 1* colluders learn nothing |
+| **Zero-Knowledge** | Prove with a **Noir** circuit that an update's norm is ≤ *B*, verify it, and watch a cheating client fail |
+
+A shared **message log** records every message the protocols send: its size, a picture of its bytes,
+and who can read it. Every dashboard is a view of that log.
+
+### Labs
+
+| Lab | Question | Status |
 |---|---|---|
-| **1 · Homomorphic Encryption** | Encrypt 10 clients' updates with **Paillier** or **CKKS** (Microsoft SEAL), add them as ciphertexts, decrypt only the sum | Encryption cost, upload size, precision; why packing matters; Paillier vs CKKS side by side |
-| **2 · Secret Sharing (SMPC)** | Split updates into **Shamir shares** across *n* parties, drop parties out, rebuild the sum from any *t* | Dropout tolerance; *t − 1* colluders learn nothing; the bandwidth cost of sharing |
-| **3 · Zero-Knowledge Proofs** | Prove with a **Noir** circuit that an update's norm is ≤ *B*, verify it, try to cheat | A cheater cannot prove an oversized update; tampered proofs fail; the server learns nothing else |
-
-A shared **message log** records every message the protocols send, with its size and whether
-a chosen viewer (the server, the key holder, one aggregation party, an eavesdropper) can read
-its contents.
+| [**1 · Who do you trust?**](LAB1.md) | Which party could learn or break what? | ✅ Ready |
+| 2 · Adding encrypted numbers | Can a server sum updates it cannot read? | Next |
+| 3 · Inside CKKS | What do the parameters really control? | Planned |
+| 4 · Splitting secrets | How many colluders does it take? | Planned |
+| 5 · Secure aggregation at scale | What happens when clients drop out? | Planned |
+| 6 · Proving without showing | Can we catch a poisoner we cannot see? | Planned |
+| 7 · Capstone: design a PET stack | What would you deploy, and at what cost? | Planned |
 
 ## Measured performance (headless Chrome, 2 CPU threads)
 
@@ -43,15 +56,19 @@ Lab 3 proofs (28,680 gates) took about 1.8 s to generate on one thread during de
 
 ```
 index.html, tests.html      the lab page and the self-test page
-src/main.js                 page controller (tabs, controls, message log view)
-src/eventlog.js             the shared message-log format used by every dashboard
-src/crypto/                 paillier-agg.js, ckks-agg.js, shamir.js, zk-norm.js, seal-loader.js,
+src/main.js                 page controller (tabs, crypto dashboards, message log view)
+src/eventlog.js             the shared message-log format and the "who can read it" rules
+src/threats.js              the Threat Model Builder's knowledge: threats × techniques, conflicts, suggestions
+src/sequence.js             sequence-chart layout for the Protocol Playground
+src/ui/                     threat-view.js, playground-view.js, workers.js
+src/crypto/                 plain-agg.js, paillier-agg.js, ckks-agg.js, shamir.js, zk-norm.js, seal-loader.js,
                             norm_bound.json (compiled circuit)
 src/workers/                he.worker.js, smpc.worker.js, zk.worker.js (cryptography runs off the main thread)
-src/data/updates.js         synthetic client updates
+src/data/                   updates.js (synthetic updates), glyphs.js (digit-shaped demo updates)
 src/fedsim/                 the FedSim Studio engine, reused unchanged
 circuits/norm_bound/        the Noir source of the norm-bound circuit (with its own tests)
 tests/                      fedsim-tests.js, pet-tests.js, run-node.mjs
+LAB1.md                     Lab 1 worksheet with teacher reference values
 scripts/compile-circuit.mjs recompiles the circuit into src/crypto/norm_bound.json
 public/                     logo and icons
 .github/workflows/deploy.yml  test, build and deploy to GitHub Pages
@@ -59,28 +76,22 @@ public/                     logo and icons
 
 ## Self-tests
 
-68 tests: 44 carried over from FedSim Studio, plus 24 for the event log, Paillier packing,
-CKKS, Shamir sharing (prime, reconstruction, dropouts, collusion, uniformity) and the circuit.
+82 tests: 44 carried over from FedSim Studio, plus 38 for the PET Lab: the event log and its
+"who can read it" rules (including collusion thresholds and TLS), Paillier packing, CKKS, Shamir
+sharing (prime, reconstruction, dropouts, collusion, uniformity), the circuit, the threat model
+(complete matrix, conflicts, scenario suggestions, every one of the 63 threat combinations) and the sequence chart.
 
 * In the browser: open **Self-tests** on the site.
 * On a computer with Node.js 22: `npm install`, then `npm test`.
 * On GitHub: the deploy workflow runs them first, and a failing test stops the deployment.
 
-## Publishing on GitHub Pages (first time)
+## Updating the site
 
-1. Create a new **public** repository named `FedSim-PET-Lab`.
-2. Unzip the project and upload its contents with **Add file → Upload files**. Drag the folders
-   themselves (`src`, `tests`, `public`, `circuits`, `scripts`) together with the files, so the
-   folder structure is kept. Commit to `main`.
-3. Folders that start with a dot are often skipped by the upload. Create the workflow by hand:
-   **Add file → Create new file**, type the name `.github/workflows/deploy.yml`, paste the
-   contents of that file from the zip, and commit.
-4. Go to **Settings → Pages** and set **Source** to **GitHub Actions**.
-5. Open the **Actions** tab. The “Test and deploy to GitHub Pages” run takes 2–3 minutes. When it is
-   green, the lab is live at `https://<your-username>.github.io/FedSim-PET-Lab/`.
+Upload the changed and new files with **Add file → Upload files** (drag the folders, so the structure is kept)
+and commit to `main`. GitHub re-tests and re-deploys automatically; check the **Actions** tab for the green tick.
 
-From then on, every commit to `main` re-tests and re-deploys automatically. Unlike FedSim Studio,
-this site is **built** by GitHub Actions, so the “Deploy from a branch” setting will not work here.
+First-time setup (already done): a repository using the **SHA-1** object format, **Settings → Pages → Source:
+GitHub Actions**, and the workflow file `.github/workflows/deploy.yml`.
 
 ## Running it on your own computer
 
@@ -108,6 +119,10 @@ The licence for the PET Lab code has not been chosen yet. All third-party librar
 
 ## Roadmap
 
-Next: the full dashboards from the PET Lab plan — an encrypted training run inside FedSim
-Studio's federated loop, a protocol replay timeline built on the message log, threshold and
-multi-key HE, secure aggregation with dropout recovery, and ZK-checked robust aggregation.
+Done: Phase 0 foundations (crypto spikes, event log, reused FL engine), Threat Model Builder,
+Protocol Playground and Lab 1.
+
+Next: Lab 2 — encrypted FedAvg training inside FedSim Studio's federated loop, comparing plain,
+Paillier and CKKS on accuracy and cost — and the HE Inspector for Lab 3 (CKKS parameters, noise
+budget, precision, and the 128-bit security check). Later: secure aggregation with dropout
+recovery, ZK-checked robust aggregation, the Trade-off Explorer and the capstone Pipeline Builder.

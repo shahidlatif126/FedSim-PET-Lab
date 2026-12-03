@@ -1,5 +1,8 @@
 // main.js — the PET Lab page: tabs, controls, workers and the shared message log.
-import { EventLog, formatBytes } from './eventlog.js';
+import { EventLog, formatBytes, canRead } from './eventlog.js';
+import { heWorker, smpcWorker, zkWorker, runWorker as runJob, zkErrorText } from './ui/workers.js';
+import { mountThreatBuilder } from './ui/threat-view.js';
+import { mountPlayground } from './ui/playground-view.js';
 
 const $ = (id) => document.getElementById(id);
 const log = new EventLog();
@@ -21,11 +24,14 @@ document.querySelectorAll('.tab[data-tab]').forEach((btn) => {
   btn.addEventListener('click', () => {
     document.querySelectorAll('.tab[data-tab]').forEach((b) => b.classList.toggle('active', b === btn));
     document.querySelectorAll('.panel').forEach((p) => p.classList.toggle('active', p.id === `panel-${btn.dataset.tab}`));
+    $('log-panel').hidden = !['he', 'smpc', 'zk'].includes(btn.dataset.tab);
     history.replaceState(null, '', `#${btn.dataset.tab}`);
   });
 });
+mountThreatBuilder($('panel-threats'));
+mountPlayground($('panel-playground'));
 const start = location.hash.slice(1);
-if (['he', 'smpc', 'zk'].includes(start)) document.querySelector(`.tab[data-tab="${start}"]`).click();
+if (['threats', 'playground', 'he', 'smpc', 'zk'].includes(start)) document.querySelector(`.tab[data-tab="${start}"]`).click();
 
 // ---------------- helpers ----------------
 const fmtMs = (ms) => (ms == null ? '—' : ms < 1 ? `${ms.toFixed(2)} ms` : ms < 1000 ? `${ms.toFixed(0)} ms` : `${(ms / 1000).toFixed(2)} s`);
@@ -34,22 +40,10 @@ const card = (k, v, s = '') => `<div class="card"><div class="k">${k}</div><div 
 const check = (ok, text) => `<li class="${ok ? 'pass' : 'fail'}">${text}</li>`;
 const intIn = (id, lo, hi) => Math.max(lo, Math.min(hi, Math.round(Number($(id).value) || lo)));
 
-/** Run a job in a fresh module worker; stream its events into the log and its progress into `statusEl`. */
+/** Run a job in a worker, streaming its events into the shared message log. */
 function runWorker(makeWorker, message, statusEl, button) {
-  return new Promise((resolve, reject) => {
-    const worker = makeWorker();
-    button.disabled = true;
-    statusEl.className = 'status';
-    worker.onmessage = ({ data }) => {
-      if (data.type === 'progress') statusEl.textContent = data.text;
-      else if (data.type === 'event') { log.add(data.event); renderLog(); }
-      else if (data.type === 'done') { finish(); statusEl.textContent = ''; resolve(data.result); }
-      else if (data.type === 'error') { finish(); reject(new Error(data.message)); }
-    };
-    worker.onerror = (e) => { finish(); reject(new Error(e.message || 'The worker failed to start.')); };
-    function finish() { worker.terminate(); button.disabled = false; }
-    worker.postMessage(message);
-  });
+  log.startRun();
+  return runJob(makeWorker, message, { statusEl, button, onEvent: (e) => { log.add(e); scheduleLog(); } });
 }
 function showError(statusEl, err) {
   statusEl.className = 'status error';
@@ -57,8 +51,6 @@ function showError(statusEl, err) {
 }
 
 // ---------------- 1. homomorphic encryption ----------------
-// Vite only bundles a worker when `new Worker(new URL(...))` is written as one expression.
-const heWorker = () => new Worker(new URL('./workers/he.worker.js', import.meta.url), { type: 'module' });
 function heSchemeChanged() {
   const pai = $('he-scheme').value === 'paillier';
   document.querySelectorAll('.only-paillier').forEach((el) => { el.hidden = !pai; });
@@ -119,8 +111,6 @@ function renderHe(scheme, job, r) {
 }
 
 // ---------------- 2. secret sharing ----------------
-// Vite only bundles a worker when `new Worker(new URL(...))` is written as one expression.
-const smpcWorker = () => new Worker(new URL('./workers/smpc.worker.js', import.meta.url), { type: 'module' });
 $('sm-run').addEventListener('click', async () => {
   const n = intIn('sm-n', 3, 20);
   const job = {
@@ -161,18 +151,13 @@ function renderSmpc(r) {
 }
 
 // ---------------- 3. zero-knowledge proofs ----------------
-// Vite only bundles a worker when `new Worker(new URL(...))` is written as one expression.
-const zkWorker = () => new Worker(new URL('./workers/zk.worker.js', import.meta.url), { type: 'module' });
 $('zk-run').addEventListener('click', async () => {
   const job = { bound: Math.max(0.05, Number($('zk-bound').value) || 0.2), cheatFactor: Number($('zk-cheat').value), seed: Date.now() % 100000 };
   try {
     const r = await runWorker(zkWorker, job, $('zk-status'), $('zk-run'));
     renderZk(r);
   } catch (err) {
-    const crs = /crs|fetch|network|load/i.test(err.message);
-    showError($('zk-status'), new Error(crs
-      ? `The prover could not download its public setup (${err.message}). Check your connection, or that crs.aztec-cdn.foundation is not blocked, then try again.`
-      : err.message));
+    showError($('zk-status'), new Error(zkErrorText(err)));
   }
 });
 
@@ -199,25 +184,30 @@ function renderZk(r) {
 }
 
 // ---------------- shared message log ----------------
-const canRead = (e, viewer) => e.readableBy.includes('everyone') || e.readableBy.includes(viewer);
 function renderLog() {
   const filter = $('log-filter').value, viewer = $('log-viewer').value;
   const rows = log.events.map((e, i) => [e, i]).filter(([e]) => filter === 'all' || e.technique === filter);
   const shown = rows.slice(-400);
   $('log-count').textContent = `(${fmtNum(rows.length)} messages${rows.length > shown.length ? ', newest 400 shown' : ''})`;
   $('log-table').tBodies[0].innerHTML = shown.map(([e, i]) => {
-    const r = canRead(e, viewer);
+    const r = canRead(e, viewer, log.events);
     return `<tr><td class="num">${i + 1}</td><td>${e.from}</td><td>${e.to}</td><td>${e.label}</td>
       <td><span class="kind kind-${e.kind}">${e.kind}</span></td><td class="num">${formatBytes(e.bytes)}</td>
       <td class="${r ? 'readable-yes' : 'readable-no'}">${r ? 'yes' : 'no'}</td></tr>`;
   }).join('');
-  const readable = rows.filter(([e]) => canRead(e, viewer)).length;
+  const readable = rows.filter(([e]) => canRead(e, viewer, log.events)).length;
   const total = rows.reduce((s, [e]) => s + e.bytes, 0);
   $('log-bytes').innerHTML = rows.length
     ? `<span class="pill">Total sent: ${formatBytes(total)}</span><span class="pill ${readable ? 'warn' : 'good'}">${$('log-viewer').selectedOptions[0].text} can read ${readable} of ${rows.length} messages</span>`
     : '';
   const wrap = document.querySelector('.log-wrap');
   wrap.scrollTop = wrap.scrollHeight;
+}
+let logPending = false;
+function scheduleLog() {
+  if (logPending) return;
+  logPending = true;
+  requestAnimationFrame(() => { logPending = false; renderLog(); });
 }
 ['log-filter', 'log-viewer'].forEach((id) => $(id).addEventListener('change', renderLog));
 $('log-clear').addEventListener('click', () => { log.clear(); renderLog(); });

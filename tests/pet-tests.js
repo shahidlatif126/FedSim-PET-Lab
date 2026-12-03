@@ -1,7 +1,11 @@
 // pet-tests.js — tests for the PET Lab foundations (event log, Paillier packing, Shamir, ZK encoding).
 // `tests` are plain checks. `libraryTests` need the real cryptography libraries, which the
 // caller passes in (Node.js and the browser load them differently).
-import { makeEvent, EventLog, formatBytes } from '../src/eventlog.js';
+import { makeEvent, EventLog, formatBytes, canRead, previewFromValues, previewFromBigInt, previewFromHex } from '../src/eventlog.js';
+import { THREATS, TECHNIQUES, MATRIX, SCENARIOS, coverage, suggestStack, hasConflict, stackWarnings, effectiveLevel } from '../src/threats.js';
+import { laneOrder, layoutSequence, partyLabel } from '../src/sequence.js';
+import { glyphUpdates, glyphPixels } from '../src/data/glyphs.js';
+import { plainAggregate } from '../src/crypto/plain-agg.js';
 import { packingLayout, quantize, pack, unpackSum, paillierAggregate } from '../src/crypto/paillier-agg.js';
 import { ckksAggregate, makeCkksContext } from '../src/crypto/ckks-agg.js';
 import { P, mod, mulmod, inv, randomField, encode, decode, shareVector, reconstruct, addShares, additiveShare, lagrangeAtZero, shamirAggregate } from '../src/crypto/shamir.js';
@@ -112,6 +116,96 @@ export const tests = [
     let msg = '';
     try { await shamirAggregate(makeUpdates(3, 10, 1), { n: 5, t: 4, dropouts: 2 }); } catch (e) { msg = e.message; }
     assert(/threshold/.test(msg), 'expected a threshold error, got: ' + msg);
+  }],
+  // ----- attacker's view (who can read what) -----
+  ['Attacker’s view: plain FedAvg exposes every update to the server and to an eavesdropper without TLS', async () => {
+    const log = new EventLog(); log.startRun();
+    await plainAggregate(glyphUpdates(3), { onEvent: (e) => log.add(e) });
+    const updates = log.events.filter((e) => e.kind === 'plaintext' && e.from.startsWith('client-'));
+    assert(updates.length === 3, 'expected 3 client updates');
+    assert(updates.every((e) => canRead(e, 'server', log.events)), 'server should read plain updates');
+    assert(updates.every((e) => canRead(e, 'eavesdropper', log.events)), 'eavesdropper should read without TLS');
+    assert(updates.every((e) => !canRead(e, 'eavesdropper', log.events, { tls: true })), 'TLS should stop the eavesdropper');
+  }],
+  ['Attacker’s view: a ciphertext needs the key holder; a client knows its own update, a server forwarding ciphertext does not', () => {
+    const e = makeEvent({ from: 'client-1', to: 'server', kind: 'ciphertext', technique: 'paillier', label: 'c', bytes: 1, readableBy: ['key-holder'] });
+    assert(!canRead(e, 'server') && canRead(e, ['server', 'key-holder']) && canRead(e, 'client-1'), 'wrong readability');
+    const fwd = makeEvent({ from: 'server', to: 'key-holder', kind: 'ciphertext', technique: 'paillier', label: 'Enc(sum)', bytes: 1, readableBy: ['key-holder'] });
+    assert(!canRead(fwd, 'server'), 'the server cannot read a ciphertext it computed blind');
+  }],
+  ['Attacker’s view: Shamir shares are readable only once a coalition holds t of them', () => {
+    const log = new EventLog(); log.startRun();
+    for (let p = 1; p <= 5; p++) log.add({ from: 'client-1', to: `party-${p}`, kind: 'share', technique: 'shamir', label: 's', bytes: 1, readableBy: [], secretGroup: 'Δ1', threshold: 3 });
+    const e = log.events[0];
+    assert(!canRead(e, ['party-1', 'party-2'], log.events), '2 of t = 3 shares must not be enough');
+    assert(canRead(e, ['party-1', 'party-2', 'party-3'], log.events), '3 shares must be enough');
+    assert(canRead(e, 'eavesdropper', log.events) && !canRead(e, 'eavesdropper', log.events, { tls: true }), 'eavesdropper rule wrong');
+  }],
+  ['Attacker’s view: pieces from different runs are never combined', () => {
+    const log = new EventLog();
+    for (let run = 0; run < 3; run++) { log.startRun(); log.add({ from: 'client-1', to: 'party-1', kind: 'share', technique: 'shamir', label: 's', bytes: 1, readableBy: [], secretGroup: 'Δ1', threshold: 2 }); }
+    assert(!canRead(log.events[0], 'party-1', log.events), 'shares from separate runs were combined');
+  }],
+  ['Previews: values, big integers and hex all become at most 64 bytes in 0–255', () => {
+    const a = previewFromValues(new Float64Array(100).fill(0.02)), b = previewFromBigInt(2n ** 600n - 1n), c = previewFromHex('0x00ff10');
+    assert(a.length === 64 && a[0] === 255 && b.length === 64 && b.every((v) => v === 255), 'preview sizes wrong');
+    assert(c.join() === '0,255,16', c.join());
+    let threw = false; try { makeEvent({ from: 'a', to: 'b', kind: 'key', technique: 'none', label: 'x', bytes: 1, readableBy: [], preview: [300] }); } catch { threw = true; }
+    assert(threw, 'a preview byte of 300 was accepted');
+  }],
+  ['Demo updates: each client draws a different digit and stays inside the ZK bound', () => {
+    const u = glyphUpdates(4);
+    const norms = u.map((v) => Math.hypot(...v));
+    assert(u.every((v) => v.length === 64) && norms.every((n) => n < 0.2), `norms ${norms.map((n) => n.toFixed(3))}`);
+    assert(new Set([0, 1, 2, 3].map((c) => glyphPixels((c * 3 + 2) % 10).join(''))).size === 4, 'digits repeat');
+  }],
+  // ----- threat model -----
+  ['Threat model: every technique has a level and a reason for every threat', () => {
+    for (const t of TECHNIQUES) for (const th of THREATS) {
+      const c = MATRIX[t.id]?.[th.id];
+      assert(c && [0, 1, 2].includes(c.level) && c.note.length > 20, `${t.id} × ${th.id}`);
+    }
+  }],
+  ['Threat model: hiding updates (HE, SMPC, SecAgg) never stops poisoning, and voids robust aggregation', () => {
+    for (const id of ['he', 'thhe', 'smpc', 'secagg']) {
+      assert(MATRIX[id].poison.level === 0, `${id} should not protect against poisoning`);
+      assert(hasConflict([id, 'robust']), `${id} + robust should conflict`);
+      assert(effectiveLevel('robust', 'poison', [id, 'robust']) === 0 && effectiveLevel('cdp', 'poison', [id, 'cdp']) === 0, `${id}: hidden updates cannot be filtered or clipped`);
+    }
+  }],
+  ['Threat model: only DP protects against the outside model user, and only TLS-like secrecy stops eavesdroppers', () => {
+    const outside = TECHNIQUES.filter((t) => MATRIX[t.id].outside.level === 2).map((t) => t.id).sort();
+    assert(outside.join() === 'cdp,ddp,ldp', outside.join());
+    assert(coverage(['tls']).eaves.level === 2 && coverage(['tls']).curious.level === 0, 'TLS levels wrong');
+  }],
+  ['Threat model: suggested stacks for the three Lab 1 scenarios', () => {
+    const got = Object.fromEntries(SCENARIOS.map((s) => [s.id, suggestStack(s.threats).join('+')]));
+    assert(got.hospitals === 'secagg+ddp', 'hospitals: ' + got.hospitals);
+    assert(got.phones === 'secagg+ddp+zknorm', 'phones: ' + got.phones);
+    assert(got.banks === 'secagg+zknorm+verif', 'banks: ' + got.banks);
+  }],
+  ['Threat model: no suggestion has a conflict, and each protects its top threat as well as any technique can', () => {
+    for (let mask = 1; mask < 1 << THREATS.length; mask++) {
+      const ths = THREATS.filter((_, i) => mask & (1 << i)).map((t) => t.id);
+      const st = suggestStack(ths);
+      assert(!hasConflict(st), `conflict for ${ths}`);
+      const best = Math.max(...TECHNIQUES.map((t) => MATRIX[t.id][ths[0]].level));
+      assert(coverage(st)[ths[0]].level === best, `top threat ${ths[0]} under-protected for ${ths}`);
+    }
+  }],
+  ['Threat model: central DP with secure aggregation warns about the noise-free sum', () => {
+    assert(stackWarnings(['secagg', 'cdp']).some((w) => /noise-free sum/.test(w.text)), 'warning missing');
+  }],
+  // ----- sequence chart -----
+  ['Sequence chart: lanes are clients, server, key holder, then parties, in number order', () => {
+    const ev = (from, to) => ({ from, to });
+    const order = laneOrder([ev('party-2', 'server'), ev('client-10', 'party-1'), ev('client-2', 'server'), ev('key-holder', 'all-clients')]);
+    assert(order.join() === 'client-2,client-10,server,key-holder,party-1,party-2', order.join());
+    assert(partyLabel('key-holder') === 'Key holder' && partyLabel('client-3') === 'Client 3', 'labels wrong');
+  }],
+  ['Sequence chart: a broadcast reaches every client lane; a self-message stays on its lane', () => {
+    const L = layoutSequence([{ from: 'key-holder', to: 'all-clients' }, { from: 'client-1', to: 'server' }, { from: 'client-2', to: 'server' }, { from: 'server', to: 'server' }]);
+    assert(L.rows[0].targets.length === 2 && L.rows[3].self && L.rows[1].x1 < L.rows[1].x2, 'layout wrong');
   }],
   // ----- ZK encoding -----
   ['ZK encoding: quantisation, bound and norm agree with the circuit’s units', () => {

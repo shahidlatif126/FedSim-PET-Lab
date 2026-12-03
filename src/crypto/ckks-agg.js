@@ -1,3 +1,5 @@
+import { previewFromBytes, previewFromValues } from '../eventlog.js';
+
 // ckks-agg.js — encrypted aggregation with CKKS (approximate homomorphic encryption on real
 // numbers, via Microsoft SEAL compiled to WebAssembly by node-seal). Thousands of values fit in
 // one ciphertext ("slots"), and the result is approximate: tiny errors are part of the scheme.
@@ -14,6 +16,11 @@ export function makeCkksContext(seal, polyDegree = 8192, bitSizes = [60, 40, 40,
 /** Size in bytes of a serialised object (uncompressed, as it would travel without compression). */
 function sizeOf(seal, obj) {
   return obj.saveToArray(seal.ComprModeType.none).length;
+}
+
+/** 64 bytes from the body of a serialised object (skipping the non-random header). */
+function bytesOf(seal, obj) {
+  return previewFromBytes(obj.saveToArray(seal.ComprModeType.none), 1024);
 }
 
 /**
@@ -39,7 +46,7 @@ export async function ckksAggregate(seal, updates, { polyDegree = 8192, bitSizes
   const slots = encoder.slotCount();
   const chunks = Math.ceil(d / slots);
   const scale = 2 ** scaleBits;
-  onEvent({ from: 'key-holder', to: 'all-clients', kind: 'key', technique: 'ckks', label: 'Public key', bytes: sizeOf(seal, publicKey), readableBy: ['everyone'] });
+  onEvent({ from: 'key-holder', to: 'all-clients', kind: 'key', technique: 'ckks', label: 'Public key', bytes: sizeOf(seal, publicKey), readableBy: ['everyone'], preview: bytesOf(seal, publicKey), step: 0 });
 
   // 1. Clients encode (pack `slots` values per ciphertext) and encrypt.
   t0 = performance.now();
@@ -60,7 +67,7 @@ export async function ckksAggregate(seal, updates, { polyDegree = 8192, bitSizes
     }
     if (c === 0) ctBytes = sizeOf(seal, cts[0]);
     encrypted.push(cts);
-    onEvent({ from: `client-${c + 1}`, to: 'server', kind: 'ciphertext', technique: 'ckks', label: `Enc(Δ${c + 1}): ${chunks} ciphertext(s)`, bytes: chunks * ctBytes, readableBy: ['key-holder'] });
+    onEvent({ from: `client-${c + 1}`, to: 'server', kind: 'ciphertext', technique: 'ckks', label: `Enc(Δ${c + 1}): ${chunks} ciphertext(s)`, bytes: chunks * ctBytes, readableBy: ['key-holder'], preview: bytesOf(seal, cts[0]), step: 1 });
     await new Promise((r) => setTimeout(r, 0));
   }
   t.encryptMs = performance.now() - t0;
@@ -71,7 +78,7 @@ export async function ckksAggregate(seal, updates, { polyDegree = 8192, bitSizes
   const sums = encrypted[0];
   for (let c = 1; c < clients; c++) for (let k = 0; k < chunks; k++) evaluator.addInplace(sums[k], encrypted[c][k]);
   t.addMs = performance.now() - t0;
-  onEvent({ from: 'server', to: 'key-holder', kind: 'ciphertext', technique: 'ckks', label: `Enc(ΣΔ): ${chunks} ciphertext(s)`, bytes: chunks * ctBytes, readableBy: ['key-holder'] });
+  onEvent({ from: 'server', to: 'key-holder', kind: 'ciphertext', technique: 'ckks', label: `Enc(ΣΔ): ${chunks} ciphertext(s)`, bytes: chunks * ctBytes, readableBy: ['key-holder'], preview: bytesOf(seal, sums[0]), step: 2 });
 
   // 3. Key holder decrypts and decodes.
   onProgress('Key holder: decrypting the sum…');
@@ -85,7 +92,7 @@ export async function ckksAggregate(seal, updates, { polyDegree = 8192, bitSizes
     sum.set(Array.from(vals).slice(0, Math.min(slots, d - k * slots)), k * slots);
   }
   t.decryptMs = performance.now() - t0;
-  onEvent({ from: 'key-holder', to: 'server', kind: 'result', technique: 'ckks', label: 'ΣΔ (decrypted sum)', bytes: d * 4, readableBy: ['server', 'key-holder'] });
+  onEvent({ from: 'key-holder', to: 'server', kind: 'result', technique: 'ckks', label: 'ΣΔ (decrypted sum)', bytes: d * 4, readableBy: ['server', 'key-holder'], preview: previewFromValues(sum.map((v) => v / clients)), step: 3 });
 
   // free WebAssembly memory
   encrypted.forEach((cts, c) => cts.forEach((ct) => { if (c > 0) ct.delete(); }));

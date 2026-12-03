@@ -4,6 +4,8 @@
 // Because sharing is linear, parties can ADD the shares they hold, and any t of those sums
 // rebuild the SUM of all clients' updates — even if some parties drop out.
 
+import { previewFromValues } from '../eventlog.js';
+
 /** Field prime 2^26 - 5. Products of two elements stay below 2^53, so plain JS numbers are exact. */
 export const P = 67108859;
 
@@ -93,6 +95,11 @@ export function addShares(vectors) {
   return out;
 }
 
+/** A share as an image: its top 8 bits (uniformly random for a single share). */
+function sharePreview(s) {
+  return Array.from(s.slice(0, 64), (v) => (v >>> 18) & 255);
+}
+
 /** Additive 3-server sharing: x = r1 + r2 + r3 (mod P). Any single server sees only uniform noise. */
 export function additiveShare(secret, servers = 3) {
   const d = secret.length;
@@ -128,7 +135,7 @@ export async function shamirAggregate(updates, { n = 10, t = 6, dropouts = 2, on
     if (c === 0) firstClientShares = shares;
     shares.forEach((s, p) => {
       received[p].push(s);
-      onEvent({ from: `client-${c + 1}`, to: `party-${p + 1}`, kind: 'share', technique: 'shamir', label: `share ${p + 1} of Δ${c + 1}`, bytes: bytesPerShare, readableBy: [] });
+      onEvent({ from: `client-${c + 1}`, to: `party-${p + 1}`, kind: 'share', technique: 'shamir', label: `share ${p + 1} of Δ${c + 1}`, bytes: bytesPerShare, readableBy: [], secretGroup: `Δ${c + 1}`, threshold: t, preview: sharePreview(s), step: 1 });
     });
     await new Promise((r) => setTimeout(r, 0));
   }
@@ -144,7 +151,7 @@ export async function shamirAggregate(updates, { n = 10, t = 6, dropouts = 2, on
     if (dropped.has(p)) continue;
     alive.push(p + 1);
     sums.push(addShares(received[p]));
-    onEvent({ from: `party-${p + 1}`, to: 'server', kind: 'share', technique: 'shamir', label: `sum of shares held by party ${p + 1}`, bytes: bytesPerShare, readableBy: [] });
+    onEvent({ from: `party-${p + 1}`, to: 'server', kind: 'share', technique: 'shamir', label: `sum of shares held by party ${p + 1}`, bytes: bytesPerShare, readableBy: [], secretGroup: 'ΣΔ', threshold: t, preview: sharePreview(sums[sums.length - 1]), step: 2 });
   }
   timings.addMs = performance.now() - t0;
 
@@ -154,7 +161,7 @@ export async function shamirAggregate(updates, { n = 10, t = 6, dropouts = 2, on
   const rebuilt = reconstruct(alive.slice(0, t), sums.slice(0, t));
   timings.reconstructMs = performance.now() - t0;
   const sum = Float64Array.from(rebuilt, decode);
-  onEvent({ from: 'server', to: 'server', kind: 'result', technique: 'shamir', label: 'ΣΔ rebuilt', bytes: 0, readableBy: ['server'] });
+  onEvent({ from: 'server', to: 'server', kind: 'result', technique: 'shamir', label: 'ΣΔ rebuilt', bytes: 0, readableBy: ['server'], preview: previewFromValues(sum.map((v) => v / clients)), step: 3 });
 
   // 4. Collusion check: t-1 parties pool their shares of client 1's update and try to rebuild it.
   const colluders = Array.from({ length: t - 1 }, (_, i) => i + 1);
