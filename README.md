@@ -104,7 +104,7 @@ npm run preview    # serve the production build
 
 ## Notes
 
-* **Trusted setup for Lab 3.** The first proof downloads 2 MB of Aztec's public trusted-setup
+* **Trusted setup for Lab 3.** The first proof downloads 4 MB of Aztec's public trusted-setup
   data from `crs.aztec-cdn.foundation`. A network that blocks that address will show a clear error.
 * **Single-threaded proving.** GitHub Pages cannot send the headers that enable multi-threaded
   WebAssembly, so proofs use one thread. The banner at the top of the page shows the status.

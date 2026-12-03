@@ -10,7 +10,9 @@ import { makeUpdates } from '../data/updates.js';
 import { previewFromBytes, previewFromHex } from '../eventlog.js';
 import { VECTOR_LENGTH, executeNorm, circuitSquaredNorm, boundSquared } from '../crypto/zk-norm.js';
 
-const SRS_POINTS = 2 ** 16; // the circuit has 28,680 gates (2^15 after padding)
+// The circuit has 28,680 gates (2^15 after padding). The prover decompresses the setup in blocks of
+// 2^17 points (4 MB), so 2^17 is the smallest download it accepts.
+const SRS_POINTS = 2 ** 17;
 let ready = null;
 async function setup(send) {
   if (!ready) {
@@ -18,12 +20,12 @@ async function setup(send) {
       send('progress', { text: 'Loading the Noir runtime (WebAssembly)…' });
       await Promise.all([initACVM(fetch(acvmWasm)), initNoirC(fetch(noircWasm))]);
       const noir = new Noir(circuit);
-      send('progress', { text: 'Loading the Barretenberg prover and downloading its public setup (about 2 MB)…' });
+      send('progress', { text: 'Loading the Barretenberg prover and downloading its public setup (about 4 MB)…' });
       const threads = self.crossOriginIsolated ? Math.min(navigator.hardwareConcurrency || 1, 8) : 1;
       const t0 = performance.now();
       const api = await Barretenberg.new({ threads, skipSrsInit: true });
-      // Download only the setup this circuit needs: 2^16 points (2 MB) instead of the library's
-      // default 2^19 points plus a Grumpkin setup that UltraHonk proofs do not use.
+      // Download only the setup this circuit needs: 2^17 points (4 MB) instead of the library's
+      // default 2^19 points (16 MB) plus a Grumpkin setup that UltraHonk proofs do not use.
       const crs = await Crs.new(SRS_POINTS);
       await api.srsInitSrs({ pointsBuf: crs.getG1Data(), numPoints: crs.numPoints, g2Point: crs.getG2Data() });
       const backend = new UltraHonkBackend(circuit.bytecode, api);

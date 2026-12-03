@@ -15,7 +15,7 @@ Update this file whenever a dependency is added, removed or upgraded.
 | [Vite](https://vite.dev) | 8.4.1 | Building the website (build tool only) | MIT | No |
 
 **Downloaded at run time (not stored in this repository):** the Aztec Ignition trusted setup
-(“CRS”, the first 65,536 BN254 points, about 2 MB) is fetched by the prover from
+(“CRS”, the first 131,072 BN254 points, about 4 MB) is fetched by the prover from
 `crs.aztec-cdn.foundation` when a student first runs Lab 3.
 
 **Reused code:** `src/fedsim/` is copied from FedSim Studio (same author).
