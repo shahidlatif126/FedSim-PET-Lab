@@ -8,7 +8,8 @@ import { Noir } from '@noir-lang/noir_js';
 import { readFileSync } from 'node:fs';
 
 const circuit = JSON.parse(readFileSync(new URL('../src/crypto/norm_bound.json', import.meta.url), 'utf8'));
-const libs = { paillier, seal: await SEAL(), noir: new Noir(circuit) };
+const digits = new Uint8Array(readFileSync(new URL('../src/data/digits.bin', import.meta.url)));
+const libs = { paillier, seal: await SEAL(), noir: new Noir(circuit), digits };
 
 let passed = 0, failed = 0;
 async function run(name, fn) {

@@ -6,6 +6,11 @@ import { THREATS, TECHNIQUES, MATRIX, SCENARIOS, coverage, suggestStack, hasConf
 import { laneOrder, layoutSequence, partyLabel } from '../src/sequence.js';
 import { glyphUpdates, glyphPixels } from '../src/data/glyphs.js';
 import { plainAggregate } from '../src/crypto/plain-agg.js';
+import { parseDigits, splitDigits, RECORD } from '../src/data/digits.js';
+import { zeros, trainLocal, evaluate, predictProba, paramCount } from '../src/fl/logreg.js';
+import { makePartition, runFedAvg } from '../src/fl/fedavg.js';
+import { makeAggregator } from '../src/crypto/aggregators.js';
+import { makeRng } from '../src/fedsim/fl-core.js';
 import { packingLayout, quantize, pack, unpackSum, paillierAggregate } from '../src/crypto/paillier-agg.js';
 import { ckksAggregate, makeCkksContext } from '../src/crypto/ckks-agg.js';
 import { P, mod, mulmod, inv, randomField, encode, decode, shareVector, reconstruct, addShares, additiveShare, lagrangeAtZero, shamirAggregate } from '../src/crypto/shamir.js';
@@ -217,7 +222,7 @@ export const tests = [
   }],
 ];
 
-/** Tests that need the real libraries: { paillier, seal, noir } (any may be missing). */
+/** Tests that need the real libraries and data: { paillier, seal, noir, digits }. */
 export const libraryTests = [
   ['Paillier (512-bit test key): encrypted sum of 3 clients equals the plain sum', async ({ paillier }) => {
     const ups = makeUpdates(3, 200, 9);
@@ -239,6 +244,59 @@ export const libraryTests = [
     const err = maxAbsError(res.sum, plainSum(ups));
     assert(err < 1e-6, `error ${err}`);
     return `max error ${err.toExponential(1)}, ${res.slots} slots per ciphertext`;
+  }],
+  // ----- Lab 2: data, model, encrypted training -----
+  ['Digits data: 1,797 images of 64 pixels, about 180 of each digit, pixels 0–1', async ({ digits }) => {
+    assert(digits.length === 1797 * RECORD, `file size ${digits.length}`);
+    const d = parseDigits(digits);
+    const counts = Array(10).fill(0); d.y.forEach((y) => counts[y]++);
+    assert(counts.every((c) => c >= 170 && c <= 185), counts.join());
+    assert(d.x.every((x) => x.length === 64 && x.every((v) => v >= 0 && v <= 1)), 'pixel range');
+    const { train, test } = splitDigits(d);
+    assert(train.y.length === 1500 && test.y.length === 297, 'split sizes');
+  }],
+  ['Model: probabilities sum to 1, and centralised training reaches over 90% test accuracy', async ({ digits }) => {
+    const { train, test } = splitDigits(parseDigits(digits));
+    const w0 = zeros(64, 10);
+    const p = predictProba(w0, train.x[0], 64, 10);
+    assert(Math.abs(p.reduce((a, b) => a + b, 0) - 1) < 1e-12 && paramCount(64, 10) === 650, 'softmax wrong');
+    const w = trainLocal(w0, train, train.y.map((_, i) => i), { features: 64, classes: 10, epochs: 5, lr: 0.5, rng: makeRng(3) });
+    const acc = evaluate(w, test, 64, 10).accuracy;
+    assert(acc > 0.9, `accuracy ${acc}`);
+    return `test accuracy ${(acc * 100).toFixed(1)}%`;
+  }],
+  ['Federated training (plain, even split): over 90% test accuracy in 10 rounds', async ({ digits }) => {
+    const { train, test } = splitDigits(parseDigits(digits));
+    const { parts } = makePartition(train, 10, 'iid', 1);
+    const agg = await makeAggregator('plain', {}, { clients: 10, d: 650 });
+    const { history } = await runFedAvg({ train, test, parts, aggregator: agg, rounds: 10 });
+    const acc = history.at(-1).accuracy;
+    assert(acc > 0.9, `accuracy ${acc}`);
+    return `accuracy ${(acc * 100).toFixed(1)}%`;
+  }],
+  ['Encrypted training: Paillier and CKKS give exactly the plain accuracy every round', async ({ digits, paillier, seal }) => {
+    const { train, test } = splitDigits(parseDigits(digits));
+    const { parts } = makePartition(train, 5, '0.5', 2);
+    const accs = {}, errs = {};
+    for (const mode of ['plain', 'paillier', 'ckks']) {
+      const agg = await makeAggregator(mode, { paillier, seal }, { clients: 5, d: 650, keyBits: 512 });
+      const { history } = await runFedAvg({ train, test, parts, aggregator: agg, rounds: 3, seed: 4 });
+      agg.free();
+      accs[mode] = history.map((h) => h.accuracy).join();
+      errs[mode] = Math.max(...history.map((h) => h.aggError));
+    }
+    assert(accs.paillier === accs.plain && accs.ckks === accs.plain, `accuracies differ: ${JSON.stringify(accs)}`);
+    assert(errs.paillier <= 5 * 2 ** -16 && errs.ckks < 1e-6, `sum errors ${JSON.stringify(errs)}`);
+    return `sum error: Paillier ${errs.paillier.toExponential(1)}, CKKS ${errs.ckks.toExponential(1)}`;
+  }],
+  ['Encrypted training: the server-side view of an encrypted update is ciphertext, of a plain update the values', async ({ seal }) => {
+    const events = [];
+    const agg = await makeAggregator('ckks', { seal }, { clients: 2, d: 650, onEvent: (e) => events.push(e) });
+    const res = await agg.aggregate([new Float64Array(650).fill(0.01), new Float64Array(650).fill(0.02)], 1);
+    agg.free();
+    const ups = events.filter((e) => e.from.startsWith('client-'));
+    assert(res.clientView.kind === 'ciphertext' && ups.every((e) => e.kind === 'ciphertext' && !e.readableBy.includes('server')), 'CKKS updates should be unreadable to the server');
+    assert(Math.abs(res.sum[0] - 0.03) < 1e-6, `sum ${res.sum[0]}`);
   }],
   ['ZK circuit: an honest update executes and yields a commitment', async ({ noir }) => {
     const v = makeUpdates(1, VECTOR_LENGTH, 5)[0];

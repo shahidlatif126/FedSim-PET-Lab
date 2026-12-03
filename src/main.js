@@ -3,6 +3,7 @@ import { EventLog, formatBytes, canRead } from './eventlog.js';
 import { heWorker, smpcWorker, zkWorker, runWorker as runJob, zkErrorText } from './ui/workers.js';
 import { mountThreatBuilder } from './ui/threat-view.js';
 import { mountPlayground } from './ui/playground-view.js';
+import { mountTraining } from './ui/training-view.js';
 
 const $ = (id) => document.getElementById(id);
 const log = new EventLog();
@@ -30,6 +31,11 @@ document.querySelectorAll('.tab[data-tab]').forEach((btn) => {
 });
 mountThreatBuilder($('panel-threats'));
 mountPlayground($('panel-playground'));
+mountTraining($('he-train'), { onStart: () => log.startRun(), onEvent: (e) => { log.add(e); scheduleLog(); } });
+document.querySelectorAll('.subtab').forEach((b) => b.addEventListener('click', () => {
+  document.querySelectorAll('.subtab').forEach((x) => x.classList.toggle('active', x === b));
+  document.querySelectorAll('.subpanel').forEach((p) => { p.hidden = p.id !== b.dataset.sub; });
+}));
 const start = location.hash.slice(1);
 if (['threats', 'playground', 'he', 'smpc', 'zk'].includes(start)) document.querySelector(`.tab[data-tab="${start}"]`).click();
 

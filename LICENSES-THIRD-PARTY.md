@@ -18,6 +18,10 @@ Update this file whenever a dependency is added, removed or upgraded.
 (“CRS”, the first 131,072 BN254 points, about 4 MB) is fetched by the prover from
 `crs.aztec-cdn.foundation` when a student first runs Lab 3.
 
+**Data:** `src/data/digits.bin` is the UCI "Optical Recognition of Handwritten Digits" dataset
+(E. Alpaydin and C. Kaynak, UCI Machine Learning Repository, https://doi.org/10.24432/C50P49), in the
+8 × 8 form distributed with scikit-learn. Licence: CC BY 4.0, which allows reuse with attribution.
+
 **Reused code:** `src/fedsim/` is copied from FedSim Studio (same author).
 
 All licences above are permissive and compatible with releasing the PET Lab under Apache-2.0 or MIT.

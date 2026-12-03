@@ -3,12 +3,14 @@
 export const heWorker = () => new Worker(new URL('../workers/he.worker.js', import.meta.url), { type: 'module' });
 export const smpcWorker = () => new Worker(new URL('../workers/smpc.worker.js', import.meta.url), { type: 'module' });
 export const zkWorker = () => new Worker(new URL('../workers/zk.worker.js', import.meta.url), { type: 'module' });
+export const trainWorker = () => new Worker(new URL('../workers/train.worker.js', import.meta.url), { type: 'module' });
 
 /**
  * Run one job in a fresh worker. onEvent(e) receives each event-log record; status lines go to
- * `statusEl`; `button` is disabled while it runs. Resolves with the worker's result.
+ * `statusEl`; `button` is disabled while it runs; any other message type goes to onMessage.
+ * Resolves with the worker's result.
  */
-export function runWorker(makeWorker, message, { statusEl, button, onEvent = () => {} }) {
+export function runWorker(makeWorker, message, { statusEl, button, onEvent = () => {}, onMessage = () => {} }) {
   return new Promise((resolve, reject) => {
     const worker = makeWorker();
     if (button) button.disabled = true;
@@ -19,6 +21,7 @@ export function runWorker(makeWorker, message, { statusEl, button, onEvent = () 
       else if (data.type === 'event') onEvent(data.event);
       else if (data.type === 'done') { finish(); if (statusEl) statusEl.textContent = ''; resolve(data.result); }
       else if (data.type === 'error') { finish(); reject(new Error(data.message)); }
+      else onMessage(data);
     };
     worker.onerror = (e) => { finish(); reject(new Error(e.message || 'The worker failed to start.')); };
     worker.postMessage(message);

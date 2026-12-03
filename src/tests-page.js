@@ -9,6 +9,7 @@ import initNoirC from '@noir-lang/noirc_abi';
 import acvmWasm from '@noir-lang/acvm_js/web/acvm_js_bg.wasm?url';
 import noircWasm from '@noir-lang/noirc_abi/web/noirc_abi_wasm_bg.wasm?url';
 import circuit from './crypto/norm_bound.json';
+import digitsUrl from './data/digits.bin?url';
 
 const list = document.getElementById('results');
 const summary = document.getElementById('summary');
@@ -43,8 +44,8 @@ async function run(name, fn, libs) {
 (async () => {
   for (const [name, fn] of [...fedsimTests, ...petTests]) await run(name, fn);
   summary.textContent = 'Loading the cryptography libraries (WebAssembly)…';
-  const [seal] = await Promise.all([loadSeal(), initACVM(fetch(acvmWasm)), initNoirC(fetch(noircWasm))]);
-  const libs = { paillier, seal, noir: new Noir(circuit) };
+  const [seal, , , digitsBuf] = await Promise.all([loadSeal(), initACVM(fetch(acvmWasm)), initNoirC(fetch(noircWasm)), fetch(digitsUrl).then((r) => r.arrayBuffer())]);
+  const libs = { paillier, seal, noir: new Noir(circuit), digits: new Uint8Array(digitsBuf) };
   for (const [name, fn] of libraryTests) await run(name, fn, libs);
   summary.textContent = failed === 0 ? `All ${passed} tests passed` : `${failed} failed, ${passed} passed`;
   document.title = summary.textContent;

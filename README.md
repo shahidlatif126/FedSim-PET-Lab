@@ -23,7 +23,7 @@ The lab is organised as **dashboards** (the tabs on the page) and **labs** (work
 |---|---|
 | **Threat Model Builder** | Pick a scenario (hospitals, phones, banks) or tick threats; build a stack from 11 techniques; see a threats × techniques coverage matrix with a reason in every cell, conflict warnings, costs and a suggested stack |
 | **Protocol Playground** | Run one round (no protection, Paillier, CKKS, Shamir, ZK proof) with four clients and replay it message by message on a sequence chart; tick parties in the **attacker's view** (alone or colluding, with or without TLS) and everything they cannot read turns grey; click any message to see its bytes as a picture |
-| **Encryption (HE)** | Encrypt 10 clients' updates with **Paillier** or **CKKS** (Microsoft SEAL), add them as ciphertexts, decrypt only the sum; compare cost, size and precision |
+| **Encryption (HE)** | **Encrypted training:** train a digit recogniser with federated learning while the server sums updates in the clear, under **Paillier**, or under **CKKS** (Microsoft SEAL); compare accuracy per round, time and bytes, and see what a plain update reveals. **One-round benchmark:** time a single encrypted round at larger sizes |
 | **Secret Sharing** | Split updates into **Shamir shares** across *n* parties, drop parties out, rebuild the sum from any *t*; see that *t − 1* colluders learn nothing |
 | **Zero-Knowledge** | Prove with a **Noir** circuit that an update's norm is ≤ *B*, verify it, and watch a cheating client fail |
 
@@ -35,22 +35,25 @@ and who can read it. Every dashboard is a view of that log.
 | Lab | Question | Status |
 |---|---|---|
 | [**1 · Who do you trust?**](LAB1.md) | Which party could learn or break what? | ✅ Ready |
-| 2 · Adding encrypted numbers | Can a server sum updates it cannot read? | Next |
-| 3 · Inside CKKS | What do the parameters really control? | Planned |
+| [**2 · Adding encrypted numbers**](LAB2.md) | Can a server sum updates it cannot read? | ✅ Ready |
+| 3 · Inside CKKS | What do the parameters really control? | Next |
 | 4 · Splitting secrets | How many colluders does it take? | Planned |
 | 5 · Secure aggregation at scale | What happens when clients drop out? | Planned |
 | 6 · Proving without showing | Can we catch a poisoner we cannot see? | Planned |
 | 7 · Capstone: design a PET stack | What would you deploy, and at what cost? | Planned |
 
-## Measured performance (headless Chrome, 2 CPU threads)
+## Measured performance (Chrome)
 
-| Run | Encrypt or share, per client | Upload per client | Error in the sum |
+| Run | Per client | Upload per client | Error in the sum |
 |---|---|---|---|
-| Paillier 2048-bit, 10 clients × 2,000 weights | 1.5 s | 12 KB (1.5× plain) | 5 × 10⁻⁵ |
-| CKKS N = 8192, 10 clients × 10,000 weights | 20–30 ms | 1.13 MB (29.5× plain) | 3 × 10⁻⁸ |
-| Shamir n = 10, t = 6, 2 dropouts, 10 × 10,000 | ≈ 11 ms | 391 KB (10× plain) | 5 × 10⁻⁵ |
+| Federated training, 650 weights, 10 clients: no protection | 2 ms per round | 2.5 KB | 0 |
+| … with Paillier 2048-bit | 0.65 s per round | 4.0 KB (1.6×) | 5 × 10⁻⁵ |
+| … with CKKS N = 8192 | 20 ms per round | 384 KB (151×) | 2 × 10⁻⁸ |
+| Shamir n = 10, t = 6, 2 dropouts, 10,000 weights | ≈ 11 ms to share | 391 KB (10×) | 5 × 10⁻⁵ |
+| ZK norm proof (64 values, 28,680 gates), one thread | 3.3 s to prove, 1 s to verify | 14.3 KB proof | — |
 
-Lab 3 proofs (28,680 gates) took about 1.8 s to generate on one thread during development.
+All three protections give exactly the same test accuracy in every round (92.9% after 10 rounds on the uneven split).
+Timings are from a 2-thread test machine, except the ZK proof, which was measured on the live site on a 12-thread PC.
 
 ## Repository layout
 
@@ -60,15 +63,17 @@ src/main.js                 page controller (tabs, crypto dashboards, message lo
 src/eventlog.js             the shared message-log format and the "who can read it" rules
 src/threats.js              the Threat Model Builder's knowledge: threats × techniques, conflicts, suggestions
 src/sequence.js             sequence-chart layout for the Protocol Playground
-src/ui/                     threat-view.js, playground-view.js, workers.js
+src/ui/                     threat-view.js, playground-view.js, training-view.js, linechart.js, workers.js
 src/crypto/                 plain-agg.js, paillier-agg.js, ckks-agg.js, shamir.js, zk-norm.js, seal-loader.js,
                             norm_bound.json (compiled circuit)
 src/workers/                he.worker.js, smpc.worker.js, zk.worker.js (cryptography runs off the main thread)
-src/data/                   updates.js (synthetic updates), glyphs.js (digit-shaped demo updates)
+src/data/                   digits.bin + digits.js (UCI handwritten digits), updates.js, glyphs.js
+src/fl/                     logreg.js (softmax regression), fedavg.js (FedAvg with a pluggable summing step)
+src/crypto/aggregators.js   plain / Paillier / CKKS summing with keys set up once
 src/fedsim/                 the FedSim Studio engine, reused unchanged
 circuits/norm_bound/        the Noir source of the norm-bound circuit (with its own tests)
 tests/                      fedsim-tests.js, pet-tests.js, run-node.mjs
-LAB1.md                     Lab 1 worksheet with teacher reference values
+LAB1.md, LAB2.md            lab worksheets with teacher reference values
 scripts/compile-circuit.mjs recompiles the circuit into src/crypto/norm_bound.json
 public/                     logo and icons
 .github/workflows/deploy.yml  test, build and deploy to GitHub Pages
@@ -76,10 +81,11 @@ public/                     logo and icons
 
 ## Self-tests
 
-82 tests: 44 carried over from FedSim Studio, plus 38 for the PET Lab: the event log and its
+87 tests: 44 carried over from FedSim Studio, plus 43 for the PET Lab: the event log and its
 "who can read it" rules (including collusion thresholds and TLS), Paillier packing, CKKS, Shamir
 sharing (prime, reconstruction, dropouts, collusion, uniformity), the circuit, the threat model
-(complete matrix, conflicts, scenario suggestions, every one of the 63 threat combinations) and the sequence chart.
+(complete matrix, conflicts, scenario suggestions, every one of the 63 threat combinations), the sequence chart,
+the digits data, the model, and encrypted training (Paillier and CKKS give exactly the plain accuracy every round).
 
 * In the browser: open **Self-tests** on the site.
 * On a computer with Node.js 22: `npm install`, then `npm test`.
@@ -104,7 +110,9 @@ npm run preview    # serve the production build
 
 ## Notes
 
-* **Trusted setup for Lab 3.** The first proof downloads 4 MB of Aztec's public trusted-setup
+* **Data.** The handwritten-digits dataset is the UCI "Optical Recognition of Handwritten Digits" set
+  (CC BY 4.0) as distributed with scikit-learn; see LICENSES-THIRD-PARTY.md.
+* **Trusted setup for the ZK proofs.** The first proof downloads 4 MB of Aztec's public trusted-setup
   data from `crs.aztec-cdn.foundation`. A network that blocks that address will show a clear error.
 * **Single-threaded proving.** GitHub Pages cannot send the headers that enable multi-threaded
   WebAssembly, so proofs use one thread. The banner at the top of the page shows the status.
@@ -119,10 +127,10 @@ The licence for the PET Lab code has not been chosen yet. All third-party librar
 
 ## Roadmap
 
-Done: Phase 0 foundations (crypto spikes, event log, reused FL engine), Threat Model Builder,
-Protocol Playground and Lab 1.
+Done: Phase 0 (crypto spikes, event log, reused FL engine), Threat Model Builder, Protocol Playground,
+encrypted federated training, Labs 1 and 2.
 
-Next: Lab 2 — encrypted FedAvg training inside FedSim Studio's federated loop, comparing plain,
-Paillier and CKKS on accuracy and cost — and the HE Inspector for Lab 3 (CKKS parameters, noise
-budget, precision, and the 128-bit security check). Later: secure aggregation with dropout
-recovery, ZK-checked robust aggregation, the Trade-off Explorer and the capstone Pipeline Builder.
+Next: Lab 3 and the **HE Inspector** — choose CKKS parameters (ring size, modulus chain, scale), see the
+128-bit security check refuse unsafe settings, watch the noise budget fall with each operation and precision
+drop, and see how model weights pack into slots. Later: secure aggregation with dropout recovery, ZK-checked
+robust aggregation, the Trade-off Explorer and the capstone Pipeline Builder.
