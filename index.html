@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FedSim Studio · PET Lab</title>
+  <meta name="description" content="Interactive browser lab for privacy-enhancing technologies in federated learning: homomorphic encryption, secret sharing and zero-knowledge proofs." />
+  <link rel="icon" type="image/png" href="./favicon.png" />
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+  <link rel="stylesheet" href="./src/styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <img class="logo" src="./fedsim-pet-logo.png" alt="FedSim Studio — Federated Learning &amp; Privacy Simulation Platform" width="1200" height="382" />
+      <div class="header-text">
+        <h1>PET Lab <span>Privacy-Enhancing Technologies for Federated Learning</span></h1>
+        <p>Run real cryptography in your browser and watch what each party can and cannot see:
+          encrypted aggregation with homomorphic encryption, secret-shared aggregation that survives dropouts,
+          and zero-knowledge proofs that a client's update stays within bounds. Nothing leaves your machine.</p>
+        <p class="developer">Developed by: <strong>Shahid Latif</strong></p>
+      </div>
+    </div>
+  </header>
+
+  <div class="env-bar" id="env"></div>
+
+  <nav class="tabs" role="tablist">
+    <button role="tab" class="tab active" data-tab="he">1 · Homomorphic Encryption</button>
+    <button role="tab" class="tab" data-tab="smpc">2 · Secret Sharing (SMPC)</button>
+    <button role="tab" class="tab" data-tab="zk">3 · Zero-Knowledge Proofs</button>
+    <a class="tab link" href="./tests.html">Self-tests</a>
+  </nav>
+
+  <main>
+    <!-- ============ HE ============ -->
+    <section class="panel active" id="panel-he">
+      <div class="intro">
+        <h2>Encrypted aggregation</h2>
+        <p>Each client encrypts its model update with a public key. The server adds the ciphertexts
+          <em>without being able to read them</em>, and only the key holder decrypts the final sum.
+          <strong>Paillier</strong> works on whole numbers, so updates are scaled to integers and packed many to a ciphertext.
+          <strong>CKKS</strong> works on real numbers directly, thousands per ciphertext, with a tiny approximation error.</p>
+      </div>
+      <div class="controls">
+        <label>Scheme
+          <select id="he-scheme"><option value="paillier">Paillier</option><option value="ckks">CKKS (Microsoft SEAL)</option></select></label>
+        <label>Clients <input id="he-clients" type="number" min="2" max="50" value="10" /></label>
+        <label>Weights per client <input id="he-d" type="number" min="64" max="50000" step="64" value="2000" /></label>
+        <label class="only-paillier">Key size
+          <select id="he-key"><option>1024</option><option selected>2048</option><option>3072</option></select></label>
+        <label class="only-ckks" hidden>Ring dimension N
+          <select id="he-n"><option>4096</option><option selected>8192</option><option>16384</option></select></label>
+        <button class="run" id="he-run">Run encrypted round</button>
+      </div>
+      <p class="hint" id="he-hint"></p>
+      <div class="status" id="he-status"></div>
+      <div class="results" id="he-results"></div>
+      <h3>Runs so far <small>(compare schemes and settings)</small></h3>
+      <div class="table-wrap"><table class="compare" id="he-compare"><thead><tr>
+        <th>Scheme</th><th>Clients × weights</th><th>Key setup</th><th>Encrypt / client</th><th>Server add</th><th>Decrypt</th>
+        <th>Upload / client</th><th>Expansion</th><th>Max error</th></tr></thead><tbody></tbody></table></div>
+    </section>
+
+    <!-- ============ SMPC ============ -->
+    <section class="panel" id="panel-smpc">
+      <div class="intro">
+        <h2>Secret-shared aggregation with dropouts</h2>
+        <p>Each client splits every weight into <em>n</em> random-looking <strong>Shamir shares</strong>, one per aggregation party.
+          Any <em>t</em> parties together can rebuild a value; <em>t − 1</em> learn nothing at all. Parties add up the shares they hold,
+          so the server rebuilds only the <strong>sum</strong> — even after some parties drop out.</p>
+      </div>
+      <div class="controls">
+        <label>Clients <input id="sm-clients" type="number" min="2" max="50" value="10" /></label>
+        <label>Weights per client <input id="sm-d" type="number" min="10" max="50000" value="10000" /></label>
+        <label>Parties n <input id="sm-n" type="number" min="3" max="20" value="10" /></label>
+        <label>Threshold t <input id="sm-t" type="number" min="2" max="20" value="6" /></label>
+        <label>Parties that drop out <input id="sm-drop" type="number" min="0" max="19" value="2" /></label>
+        <button class="run" id="sm-run">Run shared round</button>
+      </div>
+      <div class="status" id="sm-status"></div>
+      <div class="results" id="sm-results"></div>
+    </section>
+
+    <!-- ============ ZK ============ -->
+    <section class="panel" id="panel-zk">
+      <div class="intro">
+        <h2>Proving an update is within bounds</h2>
+        <p>Encryption and secret sharing hide updates — including poisoned ones. A <strong>zero-knowledge proof</strong> lets a client show
+          “the length (L2 norm) of my update is at most <em>B</em>” and commit to that exact update, while revealing nothing else.
+          The circuit is written in Noir (64 values, 28,680 gates) and proved with Barretenberg's UltraHonk prover, all in your browser.</p>
+      </div>
+      <div class="controls">
+        <label>Norm bound B <input id="zk-bound" type="number" min="0.05" max="2" step="0.05" value="0.2" /></label>
+        <label>Cheating client scales its update by
+          <select id="zk-cheat"><option>3</option><option>5</option><option selected>10</option></select></label>
+        <button class="run" id="zk-run">Prove and verify</button>
+      </div>
+      <p class="hint">The first run downloads the prover's public setup (about 2 MB) from Aztec's CDN. Proving takes a few seconds on one thread.</p>
+      <div class="status" id="zk-status"></div>
+      <div class="results" id="zk-results"></div>
+    </section>
+
+    <!-- ============ shared message log ============ -->
+    <section class="log-panel">
+      <div class="log-head">
+        <h2>Message log <small id="log-count"></small></h2>
+        <label>Show <select id="log-filter"><option value="all">all techniques</option><option value="paillier">Paillier</option><option value="ckks">CKKS</option><option value="shamir">Shamir</option><option value="zk">ZK proofs</option></select></label>
+        <label>View as <select id="log-viewer">
+          <option value="server">the server</option><option value="key-holder">the key holder</option>
+          <option value="party-1">aggregation party 1</option><option value="outsider">an eavesdropper</option></select></label>
+        <button class="secondary" id="log-clear">Clear</button>
+      </div>
+      <p class="hint">Every message the protocols send is recorded here. “Can read it?” shows whether the chosen viewer learns the message's <em>content</em> — not just that bytes went past.</p>
+      <div class="bytes" id="log-bytes"></div>
+      <div class="table-wrap log-wrap"><table id="log-table"><thead><tr>
+        <th>#</th><th>From</th><th>To</th><th>What</th><th>Kind</th><th>Size</th><th>Can read it?</th></tr></thead><tbody></tbody></table></div>
+    </section>
+  </main>
+
+  <footer>
+    FedSim Studio · PET Lab — an open teaching resource. Developed by Shahid Latif.
+    Companion to <a href="https://shahidlatif126.github.io/FedSim-Studio/">FedSim Studio</a>.
+  </footer>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

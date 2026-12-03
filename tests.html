@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FedSim Studio · PET Lab — Self-tests</title>
+  <link rel="icon" type="image/png" href="./favicon.png" />
+  <link rel="stylesheet" href="./src/styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <img class="logo" src="./fedsim-pet-logo.png" alt="FedSim Studio" width="1200" height="382" />
+      <div class="header-text">
+        <h1>PET Lab self-tests <span>Checks that run in your browser</span></h1>
+        <p>These tests check the reused FedSim Studio engine, the message log, Paillier packing, CKKS, Shamir secret sharing
+          and the zero-knowledge circuit. The same tests run on GitHub before every deployment.</p>
+        <p class="developer">Developed by: <strong>Shahid Latif</strong> · <a href="./index.html">Back to the lab</a></p>
+      </div>
+    </div>
+  </header>
+  <main>
+    <section class="log-panel">
+      <h2 id="summary">Running…</h2>
+      <ul class="test-list" id="results"></ul>
+    </section>
+  </main>
+  <script type="module" src="./src/tests-page.js"></script>
+</body>
+</html>

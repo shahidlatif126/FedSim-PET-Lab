@@ -1,0 +1,6 @@
+[package]
+name = "norm_bound"
+type = "bin"
+authors = ["Shahid Latif"]
+
+[dependencies]
