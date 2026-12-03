@@ -11,6 +11,7 @@ import { zeros, trainLocal, evaluate, predictProba, paramCount } from '../src/fl
 import { makePartition, runFedAvg } from '../src/fl/fedavg.js';
 import { makeAggregator } from '../src/crypto/aggregators.js';
 import { makeRng } from '../src/fedsim/fl-core.js';
+import { Inspector, MAX_BITS_128, RING_SIZES, parseBits } from '../src/crypto/he-inspector.js';
 import { packingLayout, quantize, pack, unpackSum, paillierAggregate } from '../src/crypto/paillier-agg.js';
 import { ckksAggregate, makeCkksContext } from '../src/crypto/ckks-agg.js';
 import { P, mod, mulmod, inv, randomField, encode, decode, shareVector, reconstruct, addShares, additiveShare, lagrangeAtZero, shamirAggregate } from '../src/crypto/shamir.js';
@@ -297,6 +298,49 @@ export const libraryTests = [
     const ups = events.filter((e) => e.from.startsWith('client-'));
     assert(res.clientView.kind === 'ciphertext' && ups.every((e) => e.kind === 'ciphertext' && !e.readableBy.includes('server')), 'CKKS updates should be unreadable to the server');
     assert(Math.abs(res.sum[0] - 0.03) < 1e-6, `sum ${res.sum[0]}`);
+  }],
+  // ----- Lab 3: HE Inspector -----
+  ['HE Inspector: the page’s 128-bit limits match SEAL’s own table', async ({ seal }) => {
+    for (const N of RING_SIZES) assert(MAX_BITS_128[N] === seal.CoeffModulus.MaxBitCount(N, seal.SecLevelType.tc128), `N = ${N}`);
+    let threw = false; try { parseBits('60, 70'); } catch { threw = true; }
+    assert(threw && parseBits('60 40 60').join() === '60,40,60', 'parseBits wrong');
+  }],
+  ['HE Inspector: insecure parameters are refused before any key is made', async ({ seal }) => {
+    const ins = new Inspector(seal);
+    const r = ins.setup({ scheme: 'ckks', N: 4096, bits: [60, 40, 40, 60], scaleBits: 40 });
+    assert(!r.ok && r.refused && r.max === 109 && r.total === 200, JSON.stringify(r));
+    ins.free();
+  }],
+  ['HE Inspector (CKKS): each multiplication uses a level; with none left it refuses and the ciphertext still works', async ({ seal }) => {
+    const ins = new Inspector(seal);
+    const r = ins.setup({ scheme: 'ckks', N: 8192, bits: [60, 40, 40, 60], scaleBits: 40 });
+    assert(r.ok && r.levels === 2 && r.slots === 4096, JSON.stringify(r));
+    const steps = [ins.encrypt(650), ins.apply('scale', 0.1), ins.apply('square')];
+    assert(steps.map((x) => x.level).join() === '2,1,0', steps.map((x) => x.level).join());
+    assert(steps.every((x) => x.error < 1e-6) && steps[2].bytes < steps[0].bytes, 'error or size wrong');
+    const refused = ins.apply('square');
+    assert(refused.refused && /No levels left/.test(refused.reason), 'should refuse at level 0');
+    const after = ins.apply('add');
+    assert(!after.refused && after.error < 1e-6, 'adding after a refusal should still work');
+    ins.free();
+  }],
+  ['HE Inspector (CKKS): a smaller scale gives fewer correct digits', async ({ seal }) => {
+    const ins = new Inspector(seal);
+    const digits = [[60, 40, 40, 60, 40], [40, 20, 20, 40, 20]].map(([a, b, c, d, sc]) => { ins.setup({ scheme: 'ckks', N: 8192, bits: [a, b, c, d], scaleBits: sc }); return ins.encrypt(650).digits; });
+    ins.free();
+    assert(digits[0] > 7 && digits[1] < 4, `digits ${digits.map((x) => x.toFixed(1))}`);
+    return `2^40: ${digits[0].toFixed(1)} digits, 2^20: ${digits[1].toFixed(1)} digits`;
+  }],
+  ['HE Inspector (BFV): squaring drains the noise budget, and at zero decryption fails', async ({ seal }) => {
+    const ins = new Inspector(seal);
+    assert(ins.setup({ scheme: 'bfv', N: 4096, plainBits: 20 }).ok, 'setup failed');
+    const steps = [ins.encrypt(650)];
+    while (steps.at(-1).budget > 0 && steps.length < 10) steps.push(ins.apply('square'));
+    ins.free();
+    const b = steps.map((x) => x.budget);
+    assert(b.every((v, i) => i === 0 || v < b[i - 1] || v === 0) && b.at(-1) === 0, b.join());
+    assert(steps.slice(0, -1).every((x) => x.wrong === 0) && steps.at(-1).wrong > 600, `wrong ${steps.map((x) => x.wrong)}`);
+    return `budget ${b.join(' → ')} bits`;
   }],
   ['ZK circuit: an honest update executes and yields a commitment', async ({ noir }) => {
     const v = makeUpdates(1, VECTOR_LENGTH, 5)[0];

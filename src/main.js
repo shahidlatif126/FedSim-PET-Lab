@@ -4,6 +4,7 @@ import { heWorker, smpcWorker, zkWorker, runWorker as runJob, zkErrorText } from
 import { mountThreatBuilder } from './ui/threat-view.js';
 import { mountPlayground } from './ui/playground-view.js';
 import { mountTraining } from './ui/training-view.js';
+import { mountInspector } from './ui/inspector-view.js';
 
 const $ = (id) => document.getElementById(id);
 const log = new EventLog();
@@ -31,6 +32,7 @@ document.querySelectorAll('.tab[data-tab]').forEach((btn) => {
 });
 mountThreatBuilder($('panel-threats'));
 mountPlayground($('panel-playground'));
+mountInspector($('he-inspect'));
 mountTraining($('he-train'), { onStart: () => log.startRun(), onEvent: (e) => { log.add(e); scheduleLog(); } });
 document.querySelectorAll('.subtab').forEach((b) => b.addEventListener('click', () => {
   document.querySelectorAll('.subtab').forEach((x) => x.classList.toggle('active', x === b));
