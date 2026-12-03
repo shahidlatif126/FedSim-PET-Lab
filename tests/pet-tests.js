@@ -12,6 +12,7 @@ import { makePartition, runFedAvg } from '../src/fl/fedavg.js';
 import { makeAggregator } from '../src/crypto/aggregators.js';
 import { makeRng } from '../src/fedsim/fl-core.js';
 import { Inspector, MAX_BITS_128, RING_SIZES, parseBits } from '../src/crypto/he-inspector.js';
+import * as SX from '../src/crypto/share-explorer.js';
 import { packingLayout, quantize, pack, unpackSum, paillierAggregate } from '../src/crypto/paillier-agg.js';
 import { ckksAggregate, makeCkksContext } from '../src/crypto/ckks-agg.js';
 import { P, mod, mulmod, inv, randomField, encode, decode, shareVector, reconstruct, addShares, additiveShare, lagrangeAtZero, shamirAggregate } from '../src/crypto/shamir.js';
@@ -212,6 +213,43 @@ export const tests = [
   ['Sequence chart: a broadcast reaches every client lane; a self-message stays on its lane', () => {
     const L = layoutSequence([{ from: 'key-holder', to: 'all-clients' }, { from: 'client-1', to: 'server' }, { from: 'client-2', to: 'server' }, { from: 'server', to: 'server' }]);
     assert(L.rows[0].targets.length === 2 && L.rows[3].self && L.rows[1].x1 < L.rows[1].x2, 'layout wrong');
+  }],
+  // ----- Lab 4: Share Explorer -----
+  ['Share Explorer: additive shares need all n; any n − 1 fit every possible secret', () => {
+    const secret = Array.from({ length: 64 }, (_, i) => i % 17), fake = Array.from({ length: 64 }, (_, i) => (5 * i) % 17);
+    const cfg = { scheme: 'additive', n: 3 };
+    const sh = SX.split(secret, cfg);
+    assert(SX.rebuild(sh, [1, 2, 3], cfg).values.every((v, j) => v === secret[j]), 'all 3 should rebuild');
+    for (const ids of [[1], [2], [1, 2], [2, 3]]) {
+      const alt = SX.alternativeWorld(sh, ids, fake, cfg);
+      assert(ids.every((p) => alt[p - 1].every((v, j) => v === sh[p - 1][j])), `alternative world changed a colluder's share ${ids}`);
+      assert(SX.rebuild(alt, [1, 2, 3], cfg).values.every((v, j) => v === fake[j]), `alternative world does not encode the fake ${ids}`);
+    }
+  }],
+  ['Share Explorer: with Shamir, every t parties rebuild exactly; every t − 1 parties fit any other secret', () => {
+    const secret = Array.from({ length: 64 }, (_, i) => (3 * i) % 17), fake = Array.from({ length: 64 }, () => 16);
+    const cfg = { scheme: 'shamir', n: 6, t: 4 };
+    const sh = SX.split(secret, cfg);
+    const subsets = (k, from = 1) => (k === 0 ? [[]] : from > 6 ? [] : [...subsets(k - 1, from + 1).map((s) => [from, ...s]), ...subsets(k, from + 1)]);
+    for (const ids of subsets(4)) assert(SX.rebuild(sh, ids, cfg).values.every((v, j) => v === secret[j]), `parties ${ids}`);
+    for (const ids of subsets(3)) {
+      const alt = SX.alternativeWorld(sh, ids, fake, cfg);
+      assert(ids.every((p) => alt[p - 1].every((v, j) => v === sh[p - 1][j])) && SX.rebuild(alt, [1, 2, 3, 4], cfg).values.every((v) => v === 16), `parties ${ids}`);
+    }
+    return 'all 15 sets of 4 rebuild; all 20 sets of 3 fit a different secret';
+  }],
+  ['Share Explorer: aggregation survives n − t dropped parties, fails beyond that, and leaves out offline clients', () => {
+    const a = Array.from({ length: 64 }, () => 2), b = Array.from({ length: 64 }, () => 5), c = Array.from({ length: 64 }, () => 7);
+    const cfg = { scheme: 'shamir', n: 5, t: 3 };
+    let r = SX.aggregateRound([a, b, c], cfg, new Set([1, 2, 3]), new Set([2, 4, 5]));
+    assert(r.ok && r.sum.every((v) => v === 14), 'sum with 2 parties dropped');
+    r = SX.aggregateRound([a, b, c], cfg, new Set([1, 2, 3]), new Set([1, 5]));
+    assert(!r.ok && /threshold/.test(r.reason), 'should fail with 2 of t = 3 parties');
+    r = SX.aggregateRound([a, b, c], cfg, new Set([1, 3]), new Set([1, 2, 3, 4, 5]));
+    assert(r.ok && r.sum.every((v) => v === 9) && r.included.join() === '1,3', 'offline client 2 should be left out');
+    r = SX.aggregateRound([a, b], { scheme: 'additive', n: 3 }, new Set([1, 2]), new Set([1, 2]));
+    assert(!r.ok && /every one/.test(r.reason), 'additive should fail with any dropout');
+    assert(SX.pixelGrey(0) === 255 && SX.pixelGrey(16) === 0, 'pixel greys');
   }],
   // ----- ZK encoding -----
   ['ZK encoding: quantisation, bound and norm agree with the circuit’s units', () => {

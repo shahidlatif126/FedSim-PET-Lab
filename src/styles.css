@@ -288,3 +288,42 @@ table.bias td { min-width: 68px; }
 .ops-grid { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 16px; align-items: start; }
 .ops-grid h4 { margin: 4px 0 6px; color: var(--navy); font-size: 0.92rem; }
 @media (max-width: 860px) { .ops-grid, .param-grid { grid-template-columns: 1fr; } }
+
+/* ---------- SMPC Share Explorer ---------- */
+.ctl-label { display: block; font-size: 0.8rem; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
+.controls .seg { margin-bottom: 0; }
+.range-val { font-weight: 700; color: var(--navy); font-size: 0.95rem; }
+.controls input[type=range] { min-width: 140px; padding: 0; }
+.digit-pick { display: flex; gap: 3px; flex-wrap: wrap; }
+.digit-pick button { width: 30px; height: 30px; border: 1px solid #c5ced9; background: #fff; border-radius: 6px; font: inherit; font-weight: 700; cursor: pointer; color: var(--navy); }
+.digit-pick button.on { background: var(--navy); color: #fff; border-color: var(--navy); }
+.digit-pick.small button { width: 26px; height: 26px; font-size: 0.82rem; }
+.sx-block { margin-top: 14px; }
+.sx-block h4 { margin: 6px 0 8px; color: var(--navy); font-size: 0.92rem; }
+svg.px { display: block; border: 1px solid var(--line); image-rendering: pixelated; }
+.split-row { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.split-row figure, .share-row figure, .client-row figure { margin: 0; text-align: center; font-size: 0.78rem; color: var(--muted); }
+.split-arrow { font-size: 1.6rem; color: var(--muted); }
+.share-row, .client-row { display: flex; gap: 10px; flex-wrap: wrap; }
+.share { cursor: pointer; padding: 4px; border-radius: 8px; border: 2px solid transparent; }
+.share:hover { border-color: #c5ced9; }
+.share.colluding { border-color: var(--bad); background: var(--bad-bg); }
+.collude-grid { display: grid; grid-template-columns: 230px 220px minmax(0, 1fr); gap: 20px; align-items: start; }
+.ring { fill: none; stroke: #d5dce4; stroke-dasharray: 4 4; }
+.ring-node { cursor: pointer; }
+.ring-node circle { fill: #fff; stroke: #9aa4b1; stroke-width: 1.5; }
+.ring-node circle.on { fill: var(--bad); stroke: var(--bad); }
+.ring-node text { font-size: 11px; font-weight: 700; fill: var(--navy); pointer-events: none; }
+.ring-node circle.on + text { fill: #fff; }
+.ring-count { font-size: 22px; font-weight: 700; fill: var(--good); }
+.ring-count.bad { fill: var(--bad); }
+.ring-sub { font-size: 10px; fill: var(--muted); }
+.ring-buttons { display: flex; gap: 6px; flex-wrap: wrap; }
+.fake-row { display: flex; gap: 14px; align-items: flex-start; margin-top: 8px; }
+.fake-row svg { flex: none; }
+.agg-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; }
+.client { cursor: pointer; padding: 4px; border-radius: 8px; border: 2px solid transparent; }
+.client.offline { opacity: 0.35; border-color: #c5ced9; border-style: dashed; }
+.chip.off { background: #eef1f4; color: #8a94a3; text-decoration: line-through; }
+#sx-log { margin-top: 10px; }
+@media (max-width: 900px) { .collude-grid, .agg-grid { grid-template-columns: 1fr; } }

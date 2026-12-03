@@ -5,6 +5,7 @@ import { mountThreatBuilder } from './ui/threat-view.js';
 import { mountPlayground } from './ui/playground-view.js';
 import { mountTraining } from './ui/training-view.js';
 import { mountInspector } from './ui/inspector-view.js';
+import { mountShareExplorer } from './ui/share-view.js';
 
 const $ = (id) => document.getElementById(id);
 const log = new EventLog();
@@ -34,9 +35,12 @@ mountThreatBuilder($('panel-threats'));
 mountPlayground($('panel-playground'));
 mountInspector($('he-inspect'));
 mountTraining($('he-train'), { onStart: () => log.startRun(), onEvent: (e) => { log.add(e); scheduleLog(); } });
+mountShareExplorer($('sm-explore'), { onEvents: (events) => { log.startRun(); events.forEach((e) => log.add(e)); scheduleLog(); } });
+// Sub-tabs switch only within their own panel.
 document.querySelectorAll('.subtab').forEach((b) => b.addEventListener('click', () => {
-  document.querySelectorAll('.subtab').forEach((x) => x.classList.toggle('active', x === b));
-  document.querySelectorAll('.subpanel').forEach((p) => { p.hidden = p.id !== b.dataset.sub; });
+  const panel = b.closest('.panel');
+  panel.querySelectorAll('.subtab').forEach((x) => x.classList.toggle('active', x === b));
+  panel.querySelectorAll('.subpanel').forEach((p) => { p.hidden = p.id !== b.dataset.sub; });
 }));
 const start = location.hash.slice(1);
 if (['threats', 'playground', 'he', 'smpc', 'zk'].includes(start)) document.querySelector(`.tab[data-tab="${start}"]`).click();
