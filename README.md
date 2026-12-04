@@ -25,7 +25,7 @@ learning: **homomorphic encryption**, **secret sharing and secure aggregation**,
 Students do not watch animations of these techniques. They run them: Paillier and CKKS (Microsoft SEAL) encrypt real model
 updates, the SecAgg and SecAgg+ protocols agree keys and mask updates with the browser's own cryptography, Noir circuits produce
 real zero-knowledge proofs, and a Rényi-DP accountant tracks the privacy budget. Every message is recorded, so students can see
-exactly what each party — the server, a key holder, an aggregation party, an eavesdropper, or a group of colluders — can and cannot learn.
+exactly what each party, the server, a key holder, an aggregation party, an eavesdropper, or a group of colluders, can and cannot learn.
 
 Everything runs locally in the browser. There is no server, no account and no data upload; a static site on GitHub Pages is all it needs.
 The lab is the companion to [FedSim Studio](https://shahidlatif126.github.io/FedSim-Studio/), whose federated-learning engine it reuses.
