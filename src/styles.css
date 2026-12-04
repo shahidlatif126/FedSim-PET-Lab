@@ -343,3 +343,29 @@ td.wrap { white-space: normal; min-width: 280px; font-size: 0.84rem; color: var(
 .scale-grid h4 { margin: 4px 0; color: var(--navy); font-size: 0.9rem; }
 @media (max-width: 1000px) { .scale-grid, .arena-grid { grid-template-columns: 1fr; } }
 #ar-table th { white-space: normal; vertical-align: bottom; }
+
+/* ---------- ZKP Studio ---------- */
+.studio-params { display: flex; gap: 16px; align-items: flex-end; flex-wrap: wrap; }
+.studio-params label { display: flex; flex-direction: column; gap: 4px; font-size: 0.8rem; font-weight: 600; color: var(--muted); }
+.studio-params .seg { margin-bottom: 0; }
+.gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; margin-bottom: 12px; }
+.gcard { border: 1px solid var(--line); border-radius: 8px; padding: 9px 11px; cursor: pointer; display: flex; flex-direction: column; gap: 4px; font-size: 0.88rem; background: #fff; }
+.gcard:hover { border-color: #9aa4b1; }
+.gcard.on { border: 2px solid var(--navy); padding: 8px 10px; background: #f4f8fe; }
+.gcard.honest b { color: var(--good); }
+.gdesc { color: var(--muted); font-size: 0.8rem; }
+.gbadges { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 2px; }
+.gbadge { font-size: 0.72rem; font-weight: 700; padding: 1px 7px; border-radius: 99px; }
+.gbadge.ok { background: var(--good-bg); color: var(--good); }
+.gbadge.no { background: var(--bad-bg); color: var(--bad); }
+.gbadge.na { background: #eef1f4; color: var(--muted); }
+.circuit-io { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.io { font-size: 0.8rem; padding: 3px 10px; border-radius: 99px; font-weight: 600; }
+.io.priv { background: #efe6fb; color: #5b2a9a; }
+.io.pub { background: #e3edfb; color: var(--blue); }
+pre.noir { background: #0f1b2d; color: #dde6f3; border-radius: 8px; padding: 12px 14px; font-size: 0.8rem; line-height: 1.5; overflow-x: auto; max-height: 420px; }
+pre.noir .ln { color: #5f708a; display: inline-block; width: 2.2em; user-select: none; }
+pre.noir .assert-line { color: #ffd479; }
+pre.noir .comment-line { color: #8aa0bd; }
+pre.noir .fail-line { background: #7a1a12; color: #fff; padding: 0 4px; border-radius: 3px; }
+code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.85em; background: var(--bg); padding: 1px 5px; border-radius: 4px; }

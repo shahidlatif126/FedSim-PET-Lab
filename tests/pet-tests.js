@@ -14,6 +14,8 @@ import { makeRng } from '../src/fedsim/fl-core.js';
 import { Inspector, MAX_BITS_128, RING_SIZES, parseBits } from '../src/crypto/he-inspector.js';
 import * as SX from '../src/crypto/share-explorer.js';
 import { runSecAgg, neighbourGraph, projectCost, defaultNeighbours, encodeFixed, decodeFixed } from '../src/crypto/secagg.js';
+import { encodeUpdate, mirrorCheck, executeStatement, boundSq, cQ } from '../src/crypto/zk-update.js';
+import { attackUpdate, runPoisoned } from '../src/fl/poison.js';
 import { packingLayout, quantize, pack, unpackSum, paillierAggregate } from '../src/crypto/paillier-agg.js';
 import { ckksAggregate, makeCkksContext } from '../src/crypto/ckks-agg.js';
 import { P, mod, mulmod, inv, randomField, encode, decode, shareVector, reconstruct, addShares, additiveShare, lagrangeAtZero, shamirAggregate } from '../src/crypto/shamir.js';
@@ -420,6 +422,61 @@ export const libraryTests = [
     assert(b.every((v, i) => i === 0 || v < b[i - 1] || v === 0) && b.at(-1) === 0, b.join());
     assert(steps.slice(0, -1).every((x) => x.wrong === 0) && steps.at(-1).wrong > 600, `wrong ${steps.map((x) => x.wrong)}`);
     return `budget ${b.join(' → ')} bits`;
+  }],
+  // ----- Lab 6: ZKP Studio -----
+  ['ZK updates: encoding clips to 16 bits, and the public bounds match the circuits’ units', () => {
+    const d = new Float64Array(650); d[0] = 100; d[1] = -100; d[2] = 0.5;
+    const q = encodeUpdate(d);
+    assert(q[0] === 65535 && q[1] === 0 && q[2] === 32768 + 2048, `${q.slice(0, 3)}`);
+    assert(boundSq(5) === 419430400n && cQ(1) === 4096, 'bounds');
+    assert(mirrorCheck('norm', encodeUpdate(new Float64Array(650).fill(0.1)), { B: 5 }).ok, '650 × 0.1 has length 2.55');
+    assert(!mirrorCheck('maxabs', q, { c: 1 }).ok, 'a change of 100 must break c = 1');
+  }],
+  ['ZK circuits: the JavaScript mirror and the real circuits agree on every attack and both statements', async ({ digits, noirUpdate }) => {
+    const { train } = splitDigits(parseDigits(digits));
+    const { parts } = makePartition(train, 10, '0.5', 1);
+    const params = { B: 5, c: 1 };
+    let n = 0;
+    for (const kind of ['honest', 'boost', 'concentrate', 'flip', 'labelflip']) {
+      for (const [B, c] of [[5, 1], [3, 0.5]]) {
+        const q = encodeUpdate(attackUpdate(kind, { global: zeros(64, 10), train, idx: parts[2], rng: makeRng(5), epochs: 2, lr: 0.5, params }));
+        for (const st of ['norm', 'maxabs']) {
+          const m = mirrorCheck(st, q, { B, c });
+          let ok = true;
+          try { await executeStatement(noirUpdate[st], st, q, { B, c }); } catch { ok = false; }
+          assert(ok === m.ok, `${kind} ${st} B=${B} c=${c}: circuit ${ok}, mirror ${m.ok}`);
+          n++;
+        }
+      }
+    }
+    return `${n} cases agree`;
+  }],
+  ['ZK circuits: both commit to the same update the same way, and the commitment changes with the update', async ({ noirUpdate }) => {
+    const q = encodeUpdate(new Float64Array(650).fill(0.01));
+    const a = await executeStatement(noirUpdate.norm, 'norm', q, { B: 5 });
+    const b = await executeStatement(noirUpdate.maxabs, 'maxabs', q, { c: 1 });
+    const q2 = q.slice(); q2[649] += 1;
+    const c = await executeStatement(noirUpdate.norm, 'norm', q2, { B: 5 });
+    assert(BigInt(a.commitment) === BigInt(b.commitment) && BigInt(a.commitment) !== BigInt(c.commitment), 'commitments wrong');
+  }],
+  ['Poisoning: a boosted reversal wrecks plain FedAvg; length proofs reject every attacker and no honest client', async ({ digits }) => {
+    const { train, test } = splitDigits(parseDigits(digits));
+    const { parts } = makePartition(train, 10, '0.5', 1);
+    const run = (defence, attack = 'boost') => runPoisoned({ train, test, parts, attackers: new Set([3, 7]), attack, defence, params: { B: 5, c: 1 }, rounds: 6 });
+    const none = (await run('none')).history.at(-1), norm = (await run('norm')).history;
+    assert(none.accuracy < 0.3 && norm.at(-1).accuracy > 0.85, `accuracy ${none.accuracy} vs ${norm.at(-1).accuracy}`);
+    assert(norm.every((h) => h.caught === 2 && h.wronglyRejected === 0), 'every round: both attackers caught, no honest client rejected');
+    const conc = (await run('norm', 'concentrate')).history, concMax = (await run('maxabs', 'concentrate')).history;
+    assert(conc.every((h) => h.caught === 0) && concMax.every((h) => h.caught === 2), 'concentrated push: passes the length proof, fails the per-weight proof');
+    return `no check ${(none.accuracy * 100).toFixed(1)}%, length proof ${(norm.at(-1).accuracy * 100).toFixed(1)}%`;
+  }],
+  ['Poisoning: a quiet reversal and label flipping are as large as honest updates, so size proofs cannot see them', async ({ digits }) => {
+    const { train } = splitDigits(parseDigits(digits));
+    const { parts } = makePartition(train, 10, '0.5', 1);
+    const opts = { global: zeros(64, 10), train, idx: parts[2], epochs: 2, lr: 0.5, params: { B: 5, c: 1 } };
+    const size = (k) => { const q = encodeUpdate(attackUpdate(k, { ...opts, rng: makeRng(5) })); return [mirrorCheck('norm', q, opts.params).value, mirrorCheck('maxabs', q, opts.params).value]; };
+    const [h, f, l] = ['honest', 'flip', 'labelflip'].map(size);
+    assert(Math.abs(h[0] - f[0]) < 1e-9 && Math.abs(h[0] - l[0]) < 1e-3 && Math.abs(h[1] - l[1]) < 1e-3, `${h} ${f} ${l}`);
   }],
   ['ZK circuit: an honest update executes and yields a commitment', async ({ noir }) => {
     const v = makeUpdates(1, VECTOR_LENGTH, 5)[0];

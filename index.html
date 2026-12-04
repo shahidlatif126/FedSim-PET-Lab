@@ -110,6 +110,12 @@
 
     <!-- ============ ZK ============ -->
     <section class="panel" id="panel-zk">
+      <div class="subnav" role="tablist">
+        <button class="subtab active" data-sub="zk-studio">ZKP Studio (Lab 6)</button>
+        <button class="subtab" data-sub="zk-quick">Quick proof (64 values)</button>
+      </div>
+      <div class="subpanel" id="zk-studio"></div>
+      <div class="subpanel" id="zk-quick" hidden>
       <div class="intro">
         <h2>Proving an update is within bounds</h2>
         <p>Encryption and secret sharing hide updates — including poisoned ones. A <strong>zero-knowledge proof</strong> lets a client show
@@ -125,6 +131,7 @@
       <p class="hint">The first run downloads the prover's public setup (about 4 MB) from Aztec's CDN. Proving takes a few seconds on one thread.</p>
       <div class="status" id="zk-status"></div>
       <div class="results" id="zk-results"></div>
+    </div>
     </section>
 
     <!-- ============ shared message log ============ -->

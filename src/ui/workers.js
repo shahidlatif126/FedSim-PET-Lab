@@ -5,6 +5,7 @@ export const smpcWorker = () => new Worker(new URL('../workers/smpc.worker.js', 
 export const zkWorker = () => new Worker(new URL('../workers/zk.worker.js', import.meta.url), { type: 'module' });
 export const trainWorker = () => new Worker(new URL('../workers/train.worker.js', import.meta.url), { type: 'module' });
 export const secaggWorker = () => new Worker(new URL('../workers/secagg.worker.js', import.meta.url), { type: 'module' });
+export const poisonWorker = () => new Worker(new URL('../workers/poison.worker.js', import.meta.url), { type: 'module' });
 
 /**
  * Run one job in a fresh worker. onEvent(e) receives each event-log record; status lines go to

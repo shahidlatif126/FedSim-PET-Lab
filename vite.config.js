@@ -6,6 +6,8 @@ export default defineConfig({
   base: './', // relative paths, so the site works at any GitHub Pages address
   build: {
     target: 'es2022',
+    // the self-test page bundles all three compiled circuits (about 1.2 MB); that is expected
+    chunkSizeWarningLimit: 1600,
     rollupOptions: {
       input: {
         main: resolve(import.meta.dirname, 'index.html'),

@@ -1,0 +1,6 @@
+[package]
+name = "update_norm"
+type = "bin"
+authors = ["Shahid Latif"]
+
+[dependencies]

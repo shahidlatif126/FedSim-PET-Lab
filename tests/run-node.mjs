@@ -9,7 +9,8 @@ import { readFileSync } from 'node:fs';
 
 const circuit = JSON.parse(readFileSync(new URL('../src/crypto/norm_bound.json', import.meta.url), 'utf8'));
 const digits = new Uint8Array(readFileSync(new URL('../src/data/digits.bin', import.meta.url)));
-const libs = { paillier, seal: await SEAL(), noir: new Noir(circuit), digits };
+const load = (n) => new Noir(JSON.parse(readFileSync(new URL(`../src/crypto/${n}.json`, import.meta.url), 'utf8')));
+const libs = { paillier, seal: await SEAL(), noir: new Noir(circuit), digits, noirUpdate: { norm: load('update_norm'), maxabs: load('update_maxabs') } };
 
 let passed = 0, failed = 0;
 async function run(name, fn) {

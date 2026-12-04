@@ -1,8 +1,14 @@
-// Compile the Noir circuit to JSON with the WebAssembly compiler (no nargo install needed).
+// Compile the Noir circuits to JSON with the WebAssembly compiler (no nargo install needed).
+// Usage: node scripts/compile-circuit.mjs            (all circuits)
+//        node scripts/compile-circuit.mjs update_norm (one circuit)
 import { compile_program, createFileManager } from '@noir-lang/noir_wasm';
 import { writeFileSync } from 'node:fs';
-const fm = createFileManager(new URL('../circuits/norm_bound/', import.meta.url).pathname);
-const out = await compile_program(fm);
-const program = out.program;
-writeFileSync(new URL('../src/crypto/norm_bound.json', import.meta.url), JSON.stringify(program));
-console.log('compiled; bytecode chars:', program.bytecode.length, 'noir_version:', program.noir_version);
+
+const ALL = ['norm_bound', 'update_norm', 'update_maxabs'];
+const names = process.argv.slice(2).length ? process.argv.slice(2) : ALL;
+for (const name of names) {
+  const fm = createFileManager(new URL(`../circuits/${name}/`, import.meta.url).pathname);
+  const { program } = await compile_program(fm);
+  writeFileSync(new URL(`../src/crypto/${name}.json`, import.meta.url), JSON.stringify(program));
+  console.log(`${name}: compiled; bytecode ${program.bytecode.length} chars; noir ${program.noir_version}`);
+}

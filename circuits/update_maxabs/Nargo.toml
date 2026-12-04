@@ -1,0 +1,6 @@
+[package]
+name = "update_maxabs"
+type = "bin"
+authors = ["Shahid Latif"]
+
+[dependencies]
