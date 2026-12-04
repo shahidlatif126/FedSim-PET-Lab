@@ -3,147 +3,200 @@
 </p>
 
 <h1 align="center">FedSim Studio · PET Lab</h1>
-<p align="center"><strong>Privacy-Enhancing Technologies for Federated Learning, running in your browser</strong></p>
+
+<p align="center"><strong>Privacy-Enhancing Technologies for Federated Learning — real cryptography, running in your browser</strong></p>
+
 <p align="center">Developed by: <strong>Shahid Latif</strong></p>
 
-**▶ Run the lab:** https://shahidlatif126.github.io/FedSim-PET-Lab/ <br>
-**Companion simulator:** [FedSim Studio](https://shahidlatif126.github.io/FedSim-Studio/)
+<p align="center">
+  <a href="https://shahidlatif126.github.io/FedSim-PET-Lab/"><b>▶ Open the lab</b></a> ·
+  <a href="https://shahidlatif126.github.io/FedSim-Studio/">Companion: FedSim Studio</a> ·
+  <a href="#the-seven-labs">Labs</a> ·
+  <a href="LICENSE">MIT License</a>
+</p>
 
 ---
 
-## What it is
+## Overview
 
-The PET Lab lets students run real privacy-enhancing cryptography on federated-learning model
-updates and see what every party can and cannot learn. All computation happens in the
-student's browser. Nothing is uploaded and there is no server.
+**FedSim Studio · PET Lab** is an open, interactive teaching lab for the privacy-enhancing technologies that protect federated
+learning: **homomorphic encryption**, **secret sharing and secure aggregation**, **zero-knowledge proofs** and **differential privacy**.
 
-The lab is organised as **dashboards** (the tabs on the page) and **labs** (worksheets that use them).
+Students do not watch animations of these techniques. They run them: Paillier and CKKS (Microsoft SEAL) encrypt real model
+updates, the SecAgg and SecAgg+ protocols agree keys and mask updates with the browser's own cryptography, Noir circuits produce
+real zero-knowledge proofs, and a Rényi-DP accountant tracks the privacy budget. Every message is recorded, so students can see
+exactly what each party — the server, a key holder, an aggregation party, an eavesdropper, or a group of colluders — can and cannot learn.
 
-| Dashboard | What students do |
-|---|---|
-| **Threat Model Builder** | Pick a scenario (hospitals, phones, banks) or tick threats; build a stack from 11 techniques; see a threats × techniques coverage matrix with a reason in every cell, conflict warnings, costs and a suggested stack |
-| **Protocol Playground** | Run one round (no protection, Paillier, CKKS, Shamir, ZK proof) with four clients and replay it message by message on a sequence chart; tick parties in the **attacker's view** (alone or colluding, with or without TLS) and everything they cannot read turns grey; click any message to see its bytes as a picture |
-| **Encryption (HE)** | **Encrypted training:** train a digit recogniser with federated learning while the server sums updates in the clear, under **Paillier**, or under **CKKS** (Microsoft SEAL); compare accuracy per round, time and bytes, and see what a plain update reveals. **HE Inspector:** choose CKKS or BFV parameters, see the 128-bit security check refuse unsafe settings, pack a model into slots, and apply operations while watching levels, noise budget, precision and ciphertext size. **One-round benchmark:** time a single encrypted round at larger sizes |
-| **Secret Sharing & SecAgg** | **Share Explorer:** split a handwritten digit with additive (n-of-n) or Shamir (t-of-n) sharing and see each share as noise; pick colluders on a threshold ring and see that too few shares fit *any* other digit; aggregate five clients with parties and clients dropping out, with a who-sends-to-whom table. **SecAgg Arena:** run the real SecAgg and SecAgg+ protocols (Diffie–Hellman masks, encrypted Shamir shares, dropout recovery) with up to 150 clients; see the neighbour graph, the four rounds, the safety rule, and cost curves projected to 10,000 clients. **One-round benchmark:** Shamir aggregation at 10,000 weights |
-| **Zero-Knowledge** | **ZKP Studio:** clients prove statements about their *whole* hidden model update (650 weights) — "length ≤ B" or "every weight ≤ c" — with real Noir circuits and UltraHonk proofs; a cheating gallery (boosted, concentrated, reversed, label-flipped, forged, loose-bound and borrowed proofs) shows which server check stops each; **Catch the poisoner** trains with attackers hidden by secure aggregation, with and without proof checks. **Quick proof:** the original 64-value norm proof |
+Everything runs locally in the browser. There is no server, no account and no data upload; a static site on GitHub Pages is all it needs.
+The lab is the companion to [FedSim Studio](https://shahidlatif126.github.io/FedSim-Studio/), whose federated-learning engine it reuses.
 
-A shared **message log** records every message the protocols send: its size, a picture of its bytes,
-and who can read it. Every dashboard is a view of that log.
+## Key features
 
-### Labs
+- **Real cryptography, at classroom scale.** Paillier (paillier-bigint), CKKS and BFV (Microsoft SEAL via node-seal), Shamir sharing,
+  SecAgg/SecAgg+ (WebCrypto ECDH, AES-GCM, AES-CTR), and UltraHonk proofs of Noir circuits (Barretenberg).
+- **Real federated training.** A digit recogniser trained across up to 50 clients on the UCI handwritten-digits data, with every protection
+  applied inside the training loop — and the accuracy cost of each measured, not assumed.
+- **The attacker's view.** A shared message log and a replayable sequence chart show who can read every message, alone, colluding, or
+  on the network, with message contents drawn as images: readable updates show a digit, ciphertexts and shares look like noise.
+- **Honest limits.** Insecure parameters are refused by the 128-bit security check; levels and noise budgets run out; secure aggregation
+  aborts when too few clients survive; proofs stop only what their statement covers. The labs make these limits visible.
+- **Design and trade-offs.** A Threat Model Builder, a Trade-off Explorer calibrated with the lab's own measurements, and a Pipeline Builder
+  that combines techniques into one real training run and scores it against a capstone brief.
+- **Ready for class.** Seven worksheets with teacher reference answers, all reproducible from fixed seeds; 109 self-tests that run in the
+  browser and before every deployment.
 
-| Lab | Question | Status |
+## Dashboards
+
+| Tab | Dashboard | What students do |
 |---|---|---|
-| [**1 · Who do you trust?**](LAB1.md) | Which party could learn or break what? | ✅ Ready |
-| [**2 · Adding encrypted numbers**](LAB2.md) | Can a server sum updates it cannot read? | ✅ Ready |
-| [**3 · Inside CKKS**](LAB3.md) | What do the parameters really control? | ✅ Ready |
-| [**4 · Splitting secrets**](LAB4.md) | How many colluders does it take? | ✅ Ready |
-| [**5 · Secure aggregation at scale**](LAB5.md) | What happens when clients drop out? | ✅ Ready |
-| [**6 · Proving without showing**](LAB6.md) | Can we catch a poisoner we cannot see? | ✅ Ready |
-| 7 · Capstone: design a PET stack | What would you deploy, and at what cost? | Next |
+| Threat Model Builder | Threat Model Builder | Choose a scenario (hospitals, phones, banks) or threats; build a stack from 11 techniques; read a coverage matrix with a reason in every cell, conflict warnings, costs, and a suggested stack |
+| Protocol Playground | Protocol Playground | Replay one round (no protection, Paillier, CKKS, Shamir, ZK) message by message; pick any coalition as the attacker, with or without TLS |
+| Encryption (HE) | Encrypted training | Train with plain, Paillier and CKKS aggregation; compare accuracy, time and bytes; see what a plain update reveals |
+| | HE Inspector | Choose CKKS or BFV parameters; see insecure settings refused; pack models into slots; spend levels and noise budget |
+| Secret Sharing & SecAgg | Share Explorer | Split a handwritten digit into shares; collude on a threshold ring; see that too few shares fit any other digit; aggregate with dropouts |
+| | SecAgg Arena | Run SecAgg and SecAgg+ with up to 150 clients; neighbour graph, the four rounds, dropout recovery, cost curves to 10,000 clients |
+| Zero-Knowledge | ZKP Studio | Prove "length ≤ B" or "every weight ≤ c" for a whole hidden model update; a gallery of cheating clients; catch poisoners hidden by secure aggregation |
+| Design & Trade-offs | Trade-off Explorer | Compare techniques on seven axes and scale costs to real model and client sizes |
+| | Pipeline Builder | Combine secure aggregation or HE, distributed or central DP, ZK proofs and robust rules into one training run; saved runs, CSV/JSON export, capstone scoring |
 
-## Measured performance (Chrome)
+## The seven labs
 
-| Run | Per client | Upload per client | Error in the sum |
+Each worksheet takes about an hour and ends with teacher reference answers.
+
+| Lab | Question | Dashboards |
+|---|---|---|
+| [1 · Who do you trust?](LAB1.md) | Which party could learn or break what — and which technique stops them? | Threat Model Builder, Protocol Playground |
+| [2 · Adding encrypted numbers](LAB2.md) | Can a server sum updates it cannot read — and what does that cost? | Encrypted training |
+| [3 · Inside CKKS](LAB3.md) | What do homomorphic encryption's parameters really control? | HE Inspector |
+| [4 · Splitting secrets](LAB4.md) | How many colluders does it take — and how many dropouts can it survive? | Share Explorer |
+| [5 · Secure aggregation at scale](LAB5.md) | How do real systems hide updates when thousands of clients drop out? | SecAgg Arena |
+| [6 · Proving without showing](LAB6.md) | Can zero-knowledge proofs catch a poisoner nobody can see? | ZKP Studio |
+| [7 · Capstone: design a PET stack](LAB7.md) | What would you deploy for a hospital consortium, and what would it cost? | Trade-off Explorer, Pipeline Builder |
+
+**Suggested course of use.** Labs 1–2 introduce the threat model and encrypted aggregation; Labs 3–6 each go deep on one family of
+techniques; Lab 7 is a scored design challenge (100 points) that brings them together. Labs can also be used on their own.
+
+## Measured performance
+
+Chrome on a 2-thread test machine (zero-knowledge proofs on a 12-thread PC, one thread used). Times vary by computer; ratios do not.
+
+| Operation | Per client | Upload per client | Error in the sum |
 |---|---|---|---|
-| Federated training, 650 weights, 10 clients: no protection | 2 ms per round | 2.5 KB | 0 |
-| … with Paillier 2048-bit | 0.65 s per round | 4.0 KB (1.6×) | 5 × 10⁻⁵ |
-| … with CKKS N = 8192 | 20 ms per round | 384 KB (151×) | 2 × 10⁻⁸ |
-| Shamir n = 10, t = 6, 2 dropouts, 10,000 weights | ≈ 11 ms to share | 391 KB (10×) | 5 × 10⁻⁵ |
-| SecAgg, 50 clients, 1,000 weights, 10% dropout | 12 ms per client; server 42 ms | 10.3 KB up, 11.5 KB down | 1 × 10⁻⁴ |
-| SecAgg+, same, 12 neighbours | 3.4 ms per client; server 14 ms | 5.3 KB up, 2.9 KB down | 1 × 10⁻⁴ |
-| ZK norm proof (64 values, 28,680 gates), one thread | 3.3 s to prove, 1 s to verify | 14.3 KB proof | — |
+| Federated training, 650 weights, 10 clients — no protection | 2 ms per round | 2.5 KB | 0 |
+| … Paillier, 2048-bit key | 0.65 s per round | 4.0 KB (1.6×) | 5 × 10⁻⁵ |
+| … CKKS, N = 8192 | 20 ms per round | 384 KB (151×) | 2 × 10⁻⁸ |
+| Shamir sharing, n = 10, t = 6, 10,000 weights | ≈ 11 ms | 391 KB (10×) | 5 × 10⁻⁵ |
+| SecAgg, 50 clients, 1,000 weights, 10% dropout | 12 ms; server 42 ms | 10.3 KB up, 11.5 KB down | 1 × 10⁻⁴ |
+| SecAgg+, same, 12 neighbours | 3.4 ms; server 14 ms | 5.3 KB up, 2.9 KB down | 1 × 10⁻⁴ |
+| ZK norm proof, 64 values (28,680 gates) | 3.3 s to prove, 1 s to verify | 14.3 KB proof | — |
 
-All three protections give exactly the same test accuracy in every round (92.9% after 10 rounds on the uneven split).
-Timings are from a 2-thread test machine, except the ZK proof, which was measured on the live site on a 12-thread PC.
+All three aggregation methods give exactly the same model: 92.9% test accuracy after 10 rounds on the uneven split. The capstone's
+reference design (SecAgg+, distributed DP with ε = 9.6, and ZK proofs) reaches 82.5% while stopping every poisoned update.
 
-## Repository layout
+## Using it in class
 
+1. Open the [live lab](https://shahidlatif126.github.io/FedSim-PET-Lab/) — nothing to install. Chrome, Edge or Firefox on a laptop is recommended.
+2. Hand out a worksheet (`LAB1.md` … `LAB7.md`). Students work in pairs; each lab takes about an hour.
+3. Use the teacher reference at the end of each worksheet. Outcomes are reproducible: the data split, dropouts and attackers use fixed seeds.
+4. The first zero-knowledge proof downloads 4 MB of public setup data from Aztec's CDN; on a restricted school network, check that
+   `crs.aztec-cdn.foundation` is reachable.
+
+## Running it locally
+
+Requires [Node.js](https://nodejs.org) 22 or later.
+
+```bash
+npm install
+npm run dev        # development server with live reload
+npm test           # run all 109 self-tests in Node.js
+npm run build      # production build into dist/
+npm run preview    # serve the production build
+npm run compile-circuit   # recompile the Noir circuits after editing them
 ```
-index.html, tests.html      the lab page and the self-test page
-src/main.js                 page controller (tabs, crypto dashboards, message log view)
-src/eventlog.js             the shared message-log format and the "who can read it" rules
-src/threats.js              the Threat Model Builder's knowledge: threats × techniques, conflicts, suggestions
-src/sequence.js             sequence-chart layout for the Protocol Playground
-src/ui/                     threat-view.js, playground-view.js, training-view.js, inspector-view.js, share-view.js,
-                            arena-view.js, studio-view.js, linechart.js, workers.js
-src/crypto/                 plain-agg.js, paillier-agg.js, ckks-agg.js, shamir.js, zk-norm.js, seal-loader.js,
-                            norm_bound.json (compiled circuit)
-src/workers/                he.worker.js, smpc.worker.js, zk.worker.js (cryptography runs off the main thread)
-src/data/                   digits.bin + digits.js (UCI handwritten digits), updates.js, glyphs.js
-src/fl/                     logreg.js (softmax regression), fedavg.js (FedAvg with a pluggable summing step)
-src/crypto/aggregators.js   plain / Paillier / CKKS summing with keys set up once
-src/crypto/he-inspector.js  HE Inspector engine: security check, CKKS levels and scale, BFV noise budget
-src/crypto/share-explorer.js  Share Explorer engine: splitting, rebuilding, "any other secret fits", dropouts
-src/crypto/secagg.js        SecAgg / SecAgg+ (WebCrypto ECDH, AES-GCM, AES-CTR masks), Harary graph, cost model
-src/crypto/zk-update.js     encoding and bounds for the update circuits, and a JavaScript mirror of their checks
-src/fl/poison.js            attacks and FedAvg rounds where the server accepts only clients whose statements hold
-src/fedsim/                 the FedSim Studio engine, reused unchanged
-circuits/                   Noir sources: norm_bound (64 values), update_norm and update_maxabs (650 values, packed
-                            Pedersen commitment); compiled with `npm run compile-circuit`
-tests/                      fedsim-tests.js, pet-tests.js, run-node.mjs
-LAB1.md – LAB6.md           lab worksheets with teacher reference values
-scripts/compile-circuit.mjs recompiles the circuits into src/crypto/*.json
-public/                     logo and icons
-.github/workflows/deploy.yml  test, build and deploy to GitHub Pages
-```
+
+## Deploying your own copy
+
+The site is built and tested by GitHub Actions and published to GitHub Pages.
+
+1. Create a **public** repository using the **SHA-1** object format (the standard checkout action cannot read SHA-256 repositories).
+2. Upload the project (keep the folder structure), including `.github/workflows/deploy.yml`.
+3. In **Settings → Pages**, set **Source** to **GitHub Actions**.
+4. Every push to `main` runs the self-tests, builds the site and deploys it; a failing test stops the deployment.
 
 ## Self-tests
 
-105 tests: 44 carried over from FedSim Studio, plus 61 for the PET Lab: the event log and its
-"who can read it" rules (including collusion thresholds and TLS), Paillier packing, CKKS, Shamir
-sharing (prime, reconstruction, dropouts, collusion, uniformity), the circuit, the threat model
-(complete matrix, conflicts, scenario suggestions, every one of the 63 threat combinations), the sequence chart,
-the digits data, the model, encrypted training (Paillier and CKKS give exactly the plain accuracy every round), and the
-HE Inspector (security limits match SEAL, levels, scale vs precision, BFV noise budget), and the Share Explorer
-(every t-subset rebuilds; every (t − 1)-subset fits any other secret; dropout limits), and secure aggregation (masks cancel,
-exact sums with 20% dropouts, aborts below threshold, never both shares of one client, cost-model growth rates), and the
-ZKP Studio (the JavaScript mirror and the real circuits agree in 20 cases; commitments; which attacks each proof stops).
+109 tests: 44 carried over from FedSim Studio's engine and 65 for the PET Lab, covering the message log and its readability rules,
+Paillier packing, CKKS and BFV behaviour, the 128-bit security limits, Shamir sharing (every t-subset rebuilds; every (t − 1)-subset is
+consistent with any other secret), SecAgg and SecAgg+ (exact sums with dropouts, aborts below threshold, the never-both-shares safety rule),
+the zero-knowledge circuits (their JavaScript mirror agrees with the real circuits), the poisoning experiments, the trade-off model, the
+pipeline (real SecAgg+ training equals plain aggregation) and the capstone scoring. Run them on the site with **Run the self-tests**
+(top of the page), or with `npm test`.
 
-* In the browser: open **Self-tests** on the site.
-* On a computer with Node.js 22: `npm install`, then `npm test`.
-* On GitHub: the deploy workflow runs them first, and a failing test stops the deployment.
-
-## Updating the site
-
-Upload the changed and new files with **Add file → Upload files** (drag the folders, so the structure is kept)
-and commit to `main`. GitHub re-tests and re-deploys automatically; check the **Actions** tab for the green tick.
-
-First-time setup (already done): a repository using the **SHA-1** object format, **Settings → Pages → Source:
-GitHub Actions**, and the workflow file `.github/workflows/deploy.yml`.
-
-## Running it on your own computer
+## Project structure
 
 ```
-npm install
-npm run dev        # live development server
-npm run build      # production build into dist/
-npm run preview    # serve the production build
+index.html, tests.html        the lab and the self-test page
+src/main.js                   page controller and message log view
+src/eventlog.js               the shared message log and the "who can read it" rules
+src/threats.js                threat model: threats × techniques, conflicts, suggestions
+src/tradeoffs.js              Trade-off Explorer model, calibrated with the labs' measurements
+src/challenge.js              Lab 7 brief and scoring
+src/sequence.js               sequence-chart layout
+src/crypto/                   paillier-agg, ckks-agg, aggregators, he-inspector, shamir, share-explorer,
+                              secagg, zk-norm, zk-update, plain-agg, seal-loader, compiled circuits (*.json)
+src/fl/                       logreg (model), fedavg, poison (attacks), pipeline (combined training)
+src/data/                     digits.bin + digits.js (UCI handwritten digits), synthetic and glyph updates
+src/fedsim/                   the FedSim Studio engine, reused unchanged (partitions, DP accountant, robust rules)
+src/workers/                  Web Workers: all cryptography and training run off the main thread
+src/ui/                       one module per dashboard, plus the shared chart
+circuits/                     Noir sources: norm_bound (64 values), update_norm and update_maxabs (650 values)
+tests/                        fedsim-tests.js, pet-tests.js, run-node.mjs
+LAB1.md … LAB7.md             worksheets with teacher reference answers
+.github/workflows/deploy.yml  test, build and deploy to GitHub Pages
 ```
 
-## Notes
+## Scope and limitations
 
-* **Data.** The handwritten-digits dataset is the UCI "Optical Recognition of Handwritten Digits" set
-  (CC BY 4.0) as distributed with scikit-learn; see LICENSES-THIRD-PARTY.md.
-* **Trusted setup for the ZK proofs.** The first proof downloads 4 MB of Aztec's public trusted-setup
-  data from `crs.aztec-cdn.foundation`. A network that blocks that address will show a clear error.
-* **Single-threaded proving.** GitHub Pages cannot send the headers that enable multi-threaded
-  WebAssembly, so proofs use one thread. The banner at the top of the page shows the status.
-* **Teaching code.** The cryptography uses established libraries, but the protocols are simplified
-  for teaching (for example, one key holder in Lab 1 and an honest-but-curious setting in Lab 2).
-  Do not use this code to protect real data.
+This is a teaching tool. The cryptography comes from established libraries, but the protocols around it are simplified for
+teaching and **have not been audited: do not use this code to protect real data.** In particular:
 
-## Licence
+- Protocols assume honest-but-curious parties unless a lab says otherwise; malicious-security extensions are discussed, not implemented.
+- Single-key HE uses one key holder; threshold HE appears in the threat model but is not implemented.
+- In the poisoning and pipeline experiments, each client's statement is checked with the circuits' exact arithmetic, and the proof's cost is
+  the one measured in the ZKP Studio; producing a real proof for every client in every round would take minutes per round. The ZKP Studio
+  produces and verifies real proofs.
+- The zero-knowledge proofs bind each statement to a commitment; linking that commitment to the masked update inside secure aggregation
+  (as research systems do) is described rather than implemented.
+- Proving runs on one thread, because GitHub Pages cannot send the headers that enable multi-threaded WebAssembly.
+- Costs at large scale (Trade-off Explorer, SecAgg Arena) are projections from measured unit costs, not runs at that scale.
 
-The licence for the PET Lab code has not been chosen yet. All third-party libraries are permissive
-(MIT or Apache-2.0); see [LICENSES-THIRD-PARTY.md](LICENSES-THIRD-PARTY.md).
+## Licence and data
 
-## Roadmap
+The PET Lab is released under the **[MIT License](LICENSE)** © 2026 Shahid Latif.
 
-Done: Phase 0 (crypto spikes, event log, reused FL engine); Phase 1 (homomorphic encryption): Threat Model Builder,
-Protocol Playground, encrypted federated training, HE Inspector; Phase 2 (secret sharing and secure aggregation):
-SMPC Share Explorer and SecAgg Arena; Phase 3 (zero-knowledge): ZKP Studio. Labs 1–6 are ready.
+Third-party libraries are all permissively licensed (MIT or Apache-2.0); see [LICENSES-THIRD-PARTY.md](LICENSES-THIRD-PARTY.md).
+The handwritten-digits data is the UCI *Optical Recognition of Handwritten Digits* dataset by E. Alpaydin and C. Kaynak
+(doi:10.24432/C50P49), licensed under CC BY 4.0. The public setup for zero-knowledge proofs is downloaded at run time from Aztec's CDN.
 
-Next, Phase 4 (integration): the **Trade-off Explorer** (privacy, accuracy and cost of every technique on one chart, fed by the
-measurements from Labs 2–6), the **Pipeline Builder** (combine DP, secure aggregation, HE and proofs into one training run) and the
-capstone **Lab 7**: design and defend a PET stack for a real scenario.
+## How to cite
+
+If you use the PET Lab in teaching or research, please cite it:
+
+```bibtex
+@software{latif2026fedsimpetlab,
+  author  = {Latif, Shahid},
+  title   = {{FedSim Studio PET Lab}: Privacy-Enhancing Technologies for Federated Learning},
+  year    = {2026},
+  url     = {https://github.com/shahidlatif126/FedSim-PET-Lab},
+  note    = {Interactive browser-based teaching lab. Live version: https://shahidlatif126.github.io/FedSim-PET-Lab/}
+}
+```
+
+## Acknowledgements
+
+The PET Lab builds on open-source work by the teams behind Microsoft SEAL and node-seal, paillier-bigint, Noir and Barretenberg (Aztec),
+and Vite. The techniques it teaches come from, among others: Paillier (EUROCRYPT 1999); Shamir, "How to share a secret" (CACM 1979);
+Cheon, Kim, Kim and Song, CKKS (ASIACRYPT 2017); Fan and Vercauteren, BFV (2012); McMahan et al., FedAvg (AISTATS 2017);
+Bonawitz et al., "Practical Secure Aggregation for Privacy-Preserving Machine Learning" (CCS 2017); Bell et al., "Secure Single-Server
+Aggregation with (Poly)Logarithmic Overhead" (CCS 2020); McMahan et al., DP-FedAvg (ICLR 2018); Mironov, Rényi differential privacy
+(CSF 2017); and Bagdasaryan et al., "How To Backdoor Federated Learning" (AISTATS 2020).

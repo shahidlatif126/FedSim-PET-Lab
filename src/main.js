@@ -8,6 +8,8 @@ import { mountInspector } from './ui/inspector-view.js';
 import { mountShareExplorer } from './ui/share-view.js';
 import { mountArena } from './ui/arena-view.js';
 import { mountStudio } from './ui/studio-view.js';
+import { mountPipeline } from './ui/pipeline-view.js';
+import { mountTradeoffs } from './ui/tradeoff-view.js';
 
 const $ = (id) => document.getElementById(id);
 const log = new EventLog();
@@ -21,7 +23,8 @@ function showEnvironment() {
   pills.push(self.crossOriginIsolated
     ? ['Multi-threaded proving: on', 'good']
     : ['Proving runs on one thread (GitHub Pages cannot enable multi-threading)', '']);
-  $('env').innerHTML = pills.map(([t, c]) => `<span class="pill ${c}">${t}</span>`).join('');
+  $('env').innerHTML = pills.map(([t, c]) => `<span class="pill ${c}">${t}</span>`).join('')
+    + '<a class="pill link-pill" href="./tests.html">Run the self-tests ›</a>';
 }
 
 // ---------------- tabs ----------------
@@ -39,6 +42,8 @@ mountInspector($('he-inspect'));
 mountTraining($('he-train'), { onStart: () => log.startRun(), onEvent: (e) => { log.add(e); scheduleLog(); } });
 mountArena($('sm-arena'));
 mountStudio($('zk-studio'));
+mountPipeline($('ds-pipeline'));
+mountTradeoffs($('ds-tradeoffs'));
 mountShareExplorer($('sm-explore'), { onEvents: (events) => { log.startRun(); events.forEach((e) => log.add(e)); scheduleLog(); } });
 // Sub-tabs switch only within their own panel.
 document.querySelectorAll('.subtab').forEach((b) => b.addEventListener('click', () => {
@@ -47,7 +52,7 @@ document.querySelectorAll('.subtab').forEach((b) => b.addEventListener('click', 
   panel.querySelectorAll('.subpanel').forEach((p) => { p.hidden = p.id !== b.dataset.sub; });
 }));
 const start = location.hash.slice(1);
-if (['threats', 'playground', 'he', 'smpc', 'zk'].includes(start)) document.querySelector(`.tab[data-tab="${start}"]`).click();
+if (['threats', 'playground', 'he', 'smpc', 'zk', 'design'].includes(start)) document.querySelector(`.tab[data-tab="${start}"]`).click();
 
 // ---------------- helpers ----------------
 const fmtMs = (ms) => (ms == null ? '—' : ms < 1 ? `${ms.toFixed(2)} ms` : ms < 1000 ? `${ms.toFixed(0)} ms` : `${(ms / 1000).toFixed(2)} s`);

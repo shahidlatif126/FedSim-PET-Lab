@@ -91,14 +91,16 @@ export const decodeFixed = (w) => Float64Array.from(w, (v) => (v | 0) / SCALE);
 /**
  * Run one round of secure aggregation.
  * opts: { updates: Float64Array[] (one per client), variant: 'secagg' | 'secaggplus', k (SecAgg+ neighbours),
- *         theta (threshold as a fraction of neighbours), dropout (fraction that drops after sharing keys), seed, onProgress }
+ *         theta (threshold as a fraction of neighbours), dropout (fraction that drops after sharing keys), seed, onProgress,
+ *         droppedIds (optional: exactly which clients, 1-based, drop after sharing keys; overrides dropout) }
  */
-export async function runSecAgg({ updates, variant = 'secagg', k, theta = 0.5, dropout = 0.1, seed = 1, onProgress = () => {} }) {
+export async function runSecAgg({ updates, variant = 'secagg', k, theta = 0.5, dropout = 0.1, seed = 1, onProgress = () => {}, droppedIds = null }) {
   const n = updates.length, d = updates[0].length;
   const rng = makeRng(seed);
   const K = variant === 'secagg' ? n - 1 : (k ?? defaultNeighbours(n));
   const graph = neighbourGraph(n, K, rng);
-  const dropped = new Set(shuffle(Array.from({ length: n }, (_, i) => i + 1), rng).slice(0, Math.round(dropout * n)));
+  const randomDrop = shuffle(Array.from({ length: n }, (_, i) => i + 1), rng).slice(0, Math.round(dropout * n));
+  const dropped = new Set(droppedIds ?? randomDrop);
   const survivors = Array.from({ length: n }, (_, i) => i + 1).filter((u) => !dropped.has(u));
   const stats = { ecdh: 0, ecdhMs: 0, aes: 0, aesMs: 0, prg: 0, prgMs: 0 };
   const rounds = [0, 1, 2, 3].map(() => ({ clientMs: 0, serverMs: 0, up: 0, down: 0, messages: 0, active: 0 }));

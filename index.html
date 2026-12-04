@@ -31,7 +31,7 @@
     <button role="tab" class="tab" data-tab="he">Encryption (HE)</button>
     <button role="tab" class="tab" data-tab="smpc">Secret Sharing &amp; SecAgg</button>
     <button role="tab" class="tab" data-tab="zk">Zero-Knowledge</button>
-    <a class="tab link" href="./tests.html">Self-tests</a>
+    <button role="tab" class="tab" data-tab="design">Design &amp; Trade-offs</button>
   </nav>
 
   <main>
@@ -134,6 +134,16 @@
     </div>
     </section>
 
+    <!-- ============ Design & Trade-offs ============ -->
+    <section class="panel" id="panel-design">
+      <div class="subnav" role="tablist">
+        <button class="subtab active" data-sub="ds-pipeline">Pipeline Builder (Lab 7)</button>
+        <button class="subtab" data-sub="ds-tradeoffs">Trade-off Explorer</button>
+      </div>
+      <div class="subpanel" id="ds-pipeline"></div>
+      <div class="subpanel" id="ds-tradeoffs" hidden></div>
+    </section>
+
     <!-- ============ shared message log ============ -->
     <section class="log-panel" id="log-panel" hidden>
       <div class="log-head">
@@ -154,7 +164,8 @@
   <footer>
     <p class="notice">Educational tool. The cryptography comes from established libraries, but the protocols are simplified for
       teaching and have not been audited: never use them to protect real data.</p>
-    FedSim Studio · PET Lab — an open teaching resource. Developed by Shahid Latif.
+    FedSim Studio · PET Lab — an open teaching resource. Developed by Shahid Latif. Released under the
+    <a href="https://github.com/shahidlatif126/FedSim-PET-Lab/blob/main/LICENSE">MIT License</a>.
     Companion to <a href="https://shahidlatif126.github.io/FedSim-Studio/">FedSim Studio</a>.
   </footer>
   <script type="module" src="./src/main.js"></script>

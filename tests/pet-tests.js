@@ -16,6 +16,9 @@ import * as SX from '../src/crypto/share-explorer.js';
 import { runSecAgg, neighbourGraph, projectCost, defaultNeighbours, encodeFixed, decodeFixed } from '../src/crypto/secagg.js';
 import { encodeUpdate, mirrorCheck, executeStatement, boundSq, cQ } from '../src/crypto/zk-update.js';
 import { attackUpdate, runPoisoned } from '../src/fl/poison.js';
+import { runPipeline, checkConfig, pipelineStack } from '../src/fl/pipeline.js';
+import { HOSPITAL, scoreRun } from '../src/challenge.js';
+import { TECHS, AXES, scores as txScores, costs as txCosts } from '../src/tradeoffs.js';
 import { packingLayout, quantize, pack, unpackSum, paillierAggregate } from '../src/crypto/paillier-agg.js';
 import { ckksAggregate, makeCkksContext } from '../src/crypto/ckks-agg.js';
 import { P, mod, mulmod, inv, randomField, encode, decode, shareVector, reconstruct, addShares, additiveShare, lagrangeAtZero, shamirAggregate } from '../src/crypto/shamir.js';
@@ -477,6 +480,50 @@ export const libraryTests = [
     const size = (k) => { const q = encodeUpdate(attackUpdate(k, { ...opts, rng: makeRng(5) })); return [mirrorCheck('norm', q, opts.params).value, mirrorCheck('maxabs', q, opts.params).value]; };
     const [h, f, l] = ['honest', 'flip', 'labelflip'].map(size);
     assert(Math.abs(h[0] - f[0]) < 1e-9 && Math.abs(h[0] - l[0]) < 1e-3 && Math.abs(h[1] - l[1]) < 1e-3, `${h} ${f} ${l}`);
+  }],
+  // ----- Lab 7: Trade-off Explorer and Pipeline Builder -----
+  ['Trade-offs: every score is between 0 and 5, and costs grow the way the labs measured', () => {
+    for (const k of Object.keys(TECHS)) for (const sc of [{ n: 10, d: 650 }, { n: 10000, d: 10_000_000 }]) {
+      const s = txScores(k, sc);
+      assert(AXES.every((a) => s[a.id] >= 0 && s[a.id] <= 5), `${k} score out of range`);
+    }
+    const c = (k, n, d) => txCosts(k, { n, d, dropout: 0.1 });
+    assert(c('secagg', 1000, 1000).serverMs / c('secagg', 100, 1000).serverMs > 80, 'SecAgg server cost should grow about n²');
+    assert(c('secaggplus', 1000, 1000).serverMs / c('secaggplus', 100, 1000).serverMs < 20, 'SecAgg+ server cost should grow far slower');
+    assert(Math.abs(c('ckks', 10, 650).upBytes - 393329) < 1 && c('ckks', 10, 4097).upBytes === 2 * 393329, 'CKKS ciphertext count');
+    assert(c('paillier', 10, 650).upBytes === 8 * 512, 'Paillier packing');
+  }],
+  ['Pipeline: robust rules that must see updates conflict with hiding them, and the run refuses', () => {
+    const cfg = { aggregator: 'secaggplus', dp: 'none', robust: 'median', zk: false };
+    assert(checkConfig(cfg).errors.length === 1, 'conflict expected');
+    assert(pipelineStack({ aggregator: 'secaggplus', dp: 'distributed', zk: true, robust: 'none' }).join() === 'tls,secagg,ddp,zknorm', 'stack mapping');
+    assert(checkConfig({ aggregator: 'secagg', dp: 'central', robust: 'none', zk: false }).warnings.some((w) => /noise-free sum/.test(w)), 'central DP warning');
+  }],
+  ['Pipeline: real SecAgg+ training gives the same model as plain aggregation, with dropouts', async ({ digits }) => {
+    const { train, test } = splitDigits(parseDigits(digits));
+    const { parts } = makePartition(train, 20, '0.5', 1);
+    const cfg = { ...HOSPITAL.fixed, aggregator: 'plain', dp: 'distributed', sigma: 2, clip: 1, zk: true, B: 5, robust: 'none', rounds: 4 };
+    const a = (await runPipeline({ train, test, parts, cfg })).history;
+    const b = (await runPipeline({ train, test, parts, cfg: { ...cfg, aggregator: 'secaggplus' } })).history;
+    assert(a.map((h) => h.accuracy).join() === b.map((h) => h.accuracy).join(), `accuracies differ: ${a.map((h) => h.accuracy)} vs ${b.map((h) => h.accuracy)}`);
+    assert(b.every((h) => h.dropped === 2 && h.caught === 2 && h.wronglyRejected === 0 && h.aggError < 1e-3), 'dropouts, catches or sum error wrong');
+  }],
+  ['Lab 7 challenge: the reference design scores 100; weaker designs lose exactly the right points', async ({ digits }) => {
+    const { train, test } = splitDigits(parseDigits(digits));
+    const { parts } = makePartition(train, 20, HOSPITAL.fixed.split, 1);
+    const go = async (o) => {
+      const cfg = { ...HOSPITAL.fixed, aggregator: 'plain', dp: 'none', sigma: 1.75, clip: 1, zk: false, B: 5, robust: 'none', rounds: 10, ...o };
+      const res = await runPipeline({ train, test, parts, cfg });
+      return scoreRun(cfg, res.history, res.coverage);
+    };
+    const best = await go({ aggregator: 'secaggplus', dp: 'distributed', zk: true });
+    const central = await go({ aggregator: 'secaggplus', dp: 'central', zk: true });
+    const plain = await go({});
+    const lost = (r) => r.items.filter((i) => !i.ok).map((i) => i.id).join(',');
+    assert(best.total === 100, `reference design scored ${best.total}: lost ${lost(best)}`);
+    assert(lost(central) === 'dp' || lost(central) === 'dp,accuracy', `central DP lost ${lost(central)}`);
+    assert(plain.total === 25 && lost(plain) === 'curious,trust,dp,poison,accuracy', `plain: ${plain.total}, lost ${lost(plain)}`);
+    return `reference 100, central DP ${central.total}, no protection ${plain.total}`;
   }],
   ['ZK circuit: an honest update executes and yields a commitment', async ({ noir }) => {
     const v = makeUpdates(1, VECTOR_LENGTH, 5)[0];

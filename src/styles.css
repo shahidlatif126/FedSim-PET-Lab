@@ -369,3 +369,38 @@ pre.noir .assert-line { color: #ffd479; }
 pre.noir .comment-line { color: #8aa0bd; }
 pre.noir .fail-line { background: #7a1a12; color: #fff; padding: 0 4px; border-radius: 3px; }
 code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.85em; background: var(--bg); padding: 1px 5px; border-radius: 4px; }
+
+/* ---------- Pipeline Builder & Trade-off Explorer ---------- */
+.mode-row { margin-bottom: 10px; }
+.challenge-box { background: #f4f8fe; border-left: 3px solid var(--navy); padding: 10px 14px; border-radius: 6px; font-size: 0.92rem; margin-bottom: 14px; max-width: 1000px; }
+.pb-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.pb-grid .tm-box label { display: flex; flex-direction: column; gap: 3px; font-size: 0.8rem; font-weight: 600; color: var(--muted); margin-bottom: 8px; }
+.pb-grid .tm-box label.radio { flex-direction: row; align-items: center; gap: 8px; font-weight: 500; color: var(--ink); font-size: 0.88rem; }
+.pb-grid input[type=radio], .pb-grid input[type=checkbox] { min-width: 0; }
+.pb-grid select, .pb-grid input[type=number] { width: 100%; }
+.pb-inline { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.eps { font-size: 0.85rem; margin: 4px 0 0; }
+.pb-check { margin: 12px 0 0; }
+.pb-check.empty { display: none; }
+.pb-cover { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 12px 0; font-size: 0.82rem; }
+.cover-label { font-weight: 700; color: var(--navy); margin-right: 4px; }
+.pill.part { background: var(--warn-bg); color: #8a5a00; }
+.scorecard { border: 1px solid var(--line); border-radius: 8px; padding: 4px 16px 12px; margin-top: 14px; }
+.scorecard h3 { display: flex; justify-content: space-between; align-items: center; }
+.score-total { font-size: 1.3rem; color: var(--navy); }
+.scorecard .detail { color: inherit; opacity: 0.8; font-weight: 400; }
+.tx-grid { display: grid; grid-template-columns: minmax(0, 480px) minmax(0, 1fr); gap: 24px; align-items: start; }
+.radar-axis { font-size: 11px; fill: #555; font-weight: 600; }
+.score-table th { font-size: 0.74rem; white-space: normal; }
+.score-table td { min-width: 46px; }
+.score-table tr.row-on th { color: var(--blue); }
+.compare td.wrap { white-space: normal; min-width: 220px; font-size: 0.84rem; color: var(--ink); }
+@media (max-width: 1100px) { .pb-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .tx-grid { grid-template-columns: 1fr; } }
+.tab { padding: 10px 14px; }
+.link-pill { margin-left: auto; text-decoration: none; color: var(--blue); background: #fff; border: 1px solid #c5ced9; }
+.link-pill:hover { border-color: var(--blue); }
+#pb-runs th { white-space: normal; vertical-align: bottom; }
+.tab { padding: 10px 14px; }
+.link-pill { margin-left: auto; text-decoration: none; color: var(--blue); background: #fff; border: 1px solid #c5ced9; }
+.link-pill:hover { border-color: var(--blue); }
+#pb-runs th { white-space: normal; vertical-align: bottom; }

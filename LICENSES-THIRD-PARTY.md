@@ -24,4 +24,5 @@ Update this file whenever a dependency is added, removed or upgraded.
 
 **Reused code:** `src/fedsim/` is copied from FedSim Studio (same author).
 
-All licences above are permissive and compatible with releasing the PET Lab under Apache-2.0 or MIT.
+The PET Lab itself is released under the **MIT License** (see [LICENSE](LICENSE)). All licences above are permissive and
+compatible with it; the dataset's CC BY 4.0 licence requires the attribution given above.
