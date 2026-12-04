@@ -6,6 +6,7 @@ import { mountPlayground } from './ui/playground-view.js';
 import { mountTraining } from './ui/training-view.js';
 import { mountInspector } from './ui/inspector-view.js';
 import { mountShareExplorer } from './ui/share-view.js';
+import { mountArena } from './ui/arena-view.js';
 
 const $ = (id) => document.getElementById(id);
 const log = new EventLog();
@@ -35,6 +36,7 @@ mountThreatBuilder($('panel-threats'));
 mountPlayground($('panel-playground'));
 mountInspector($('he-inspect'));
 mountTraining($('he-train'), { onStart: () => log.startRun(), onEvent: (e) => { log.add(e); scheduleLog(); } });
+mountArena($('sm-arena'));
 mountShareExplorer($('sm-explore'), { onEvents: (events) => { log.startRun(); events.forEach((e) => log.add(e)); scheduleLog(); } });
 // Sub-tabs switch only within their own panel.
 document.querySelectorAll('.subtab').forEach((b) => b.addEventListener('click', () => {

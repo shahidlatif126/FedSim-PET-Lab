@@ -13,6 +13,7 @@ import { makeAggregator } from '../src/crypto/aggregators.js';
 import { makeRng } from '../src/fedsim/fl-core.js';
 import { Inspector, MAX_BITS_128, RING_SIZES, parseBits } from '../src/crypto/he-inspector.js';
 import * as SX from '../src/crypto/share-explorer.js';
+import { runSecAgg, neighbourGraph, projectCost, defaultNeighbours, encodeFixed, decodeFixed } from '../src/crypto/secagg.js';
 import { packingLayout, quantize, pack, unpackSum, paillierAggregate } from '../src/crypto/paillier-agg.js';
 import { ckksAggregate, makeCkksContext } from '../src/crypto/ckks-agg.js';
 import { P, mod, mulmod, inv, randomField, encode, decode, shareVector, reconstruct, addShares, additiveShare, lagrangeAtZero, shamirAggregate } from '../src/crypto/shamir.js';
@@ -250,6 +251,46 @@ export const tests = [
     r = SX.aggregateRound([a, b], { scheme: 'additive', n: 3 }, new Set([1, 2]), new Set([1, 2]));
     assert(!r.ok && /every one/.test(r.reason), 'additive should fail with any dropout');
     assert(SX.pixelGrey(0) === 255 && SX.pixelGrey(16) === 0, 'pixel greys');
+  }],
+  // ----- Lab 5: secure aggregation -----
+  ['SecAgg+: the Harary neighbour graph gives every client exactly k neighbours, and pairs are mutual', () => {
+    const g = neighbourGraph(40, 8, makeRng(5));
+    assert(g.every((nb) => nb.length === 8), 'not 8-regular');
+    assert(g.every((nb, i) => nb.every((v) => v !== i + 1 && g[v - 1].includes(i + 1))), 'not symmetric');
+    assert(neighbourGraph(6, 5, makeRng(1)).every((nb) => nb.length === 5), 'complete graph wrong');
+    assert([10, 100, 10000].map(defaultNeighbours).join() === '8,14,28', 'default neighbours');
+    const w = encodeFixed([-0.5, 0.25]);
+    assert(decodeFixed(w).join() === '-0.5,0.25', 'fixed point');
+  }],
+  ['SecAgg: with no dropouts the masks cancel and the sum is exact', async () => {
+    const ups = makeUpdates(12, 200, 3, 0.01);
+    const r = await runSecAgg({ updates: ups, variant: 'secagg', dropout: 0, seed: 2 });
+    assert(r.ok && r.maxError <= 12 * 2 ** -17, `error ${r.maxError}`);
+    const masked = r.preview.masked, truth = encodeFixed(ups[0].slice(0, 64));
+    assert(masked.filter((v, j) => v === truth[j]).length === 0, 'a masked value equals the plain value');
+  }],
+  ['SecAgg and SecAgg+: 20% of clients drop out and the survivors’ sum is still exact; never both shares of a client', async () => {
+    const ups = makeUpdates(30, 300, 4, 0.01);
+    const out = [];
+    for (const variant of ['secagg', 'secaggplus']) {
+      const r = await runSecAgg({ updates: ups, variant, dropout: 0.2, seed: 3 });
+      assert(r.ok && r.dropped.length === 6 && r.maxError <= 24 * 2 ** -17, `${variant}: ${r.reason || r.maxError}`);
+      assert(r.safety.both === 0 && r.safety.bFor === 24 && r.safety.sFor === 6, `${variant} safety ${JSON.stringify(r.safety)}`);
+      out.push(`${variant} k = ${r.k}`);
+    }
+    return out.join(', ');
+  }],
+  ['SecAgg+: too many dropouts for the threshold aborts the round with a reason', async () => {
+    const r = await runSecAgg({ updates: makeUpdates(20, 50, 6, 0.01), variant: 'secaggplus', k: 6, theta: 0.67, dropout: 0.6, seed: 4 });
+    assert(!r.ok && /threshold/.test(r.reason), r.reason || 'should have aborted');
+  }],
+  ['Secure aggregation cost model: SecAgg grows with n per client and n² on the server; SecAgg+ with log n', () => {
+    const u = { ecdhMs: 0.1, aesMs: 0.05, prgMsPerValue: 5e-5, keygenMs: 0.3 };
+    const c = (v, n) => projectCost(u, { n, d: 1000, dropout: 0.1, variant: v });
+    const r1 = c('secagg', 10000).clientMs / c('secagg', 1000).clientMs;
+    const r2 = c('secaggplus', 10000).clientMs / c('secaggplus', 1000).clientMs;
+    const r3 = c('secagg', 10000).serverMs / c('secagg', 1000).serverMs;
+    assert(r1 > 8 && r2 < 2 && r3 > 80, `ratios ${r1.toFixed(1)}, ${r2.toFixed(2)}, ${r3.toFixed(0)}`);
   }],
   // ----- ZK encoding -----
   ['ZK encoding: quantisation, bound and norm agree with the circuit’s units', () => {

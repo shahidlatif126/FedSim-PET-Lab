@@ -20,11 +20,11 @@ export function legendHtml(series) {
 
 /**
  * series: [{ name, colour, shape, points: [{ x, y }] }]
- * opts: { yMin, yMax, yTicks, yFormat, xLabel, height }
+ * opts: { yMin, yMax, yTicks, yFormat, xLabel, height, xFormat (tick and tooltip labels for x values) }
  */
-export function renderLineChart(container, series, { yMin = 0, yMax = 1, yTicks = [0, 0.25, 0.5, 0.75, 1], yFormat = (v) => v, xLabel = '', height = 280 } = {}) {
+export function renderLineChart(container, series, { yMin = 0, yMax = 1, yTicks = [0, 0.25, 0.5, 0.75, 1], yFormat = (v) => v, xLabel = '', height = 280, xFormat = (x) => x } = {}) {
   const width = Math.max(320, container.clientWidth || 640);
-  const m = { top: 14, right: 18, bottom: 40, left: 52 };
+  const m = { top: 14, right: 18, bottom: 40, left: 60 };
   const xs = [...new Set(series.flatMap((s) => s.points.map((p) => p.x)))].sort((a, b) => a - b);
   if (!xs.length) { container.innerHTML = ''; return; }
   const xMin = Math.min(1, xs[0]), xMax = Math.max(xs[xs.length - 1], xMin + 1);
@@ -32,7 +32,7 @@ export function renderLineChart(container, series, { yMin = 0, yMax = 1, yTicks 
   const Y = (y) => m.top + (1 - (y - yMin) / (yMax - yMin)) * (height - m.top - m.bottom);
   const step = Math.max(1, Math.ceil(xs.length / 12));
   const grid = yTicks.map((t) => `<line x1="${m.left}" x2="${width - m.right}" y1="${Y(t)}" y2="${Y(t)}" class="grid"/><text x="${m.left - 8}" y="${Y(t) + 4}" text-anchor="end" class="tick">${yFormat(t)}</text>`).join('');
-  const xticks = xs.filter((_, i) => i % step === 0 || i === xs.length - 1).map((x) => `<text x="${X(x)}" y="${height - m.bottom + 18}" text-anchor="middle" class="tick">${x}</text>`).join('');
+  const xticks = xs.filter((_, i) => i % step === 0 || i === xs.length - 1).map((x) => `<text x="${X(x)}" y="${height - m.bottom + 18}" text-anchor="middle" class="tick">${xFormat(x)}</text>`).join('');
   const lines = series.map((s) => {
     if (!s.points.length) return '';
     const d = s.points.map((p, i) => `${i ? 'L' : 'M'}${X(p.x).toFixed(1)} ${Y(p.y).toFixed(1)}`).join('');
@@ -57,7 +57,7 @@ export function renderLineChart(container, series, { yMin = 0, yMax = 1, yTicks 
       const p = s.points.find((q) => q.x === x);
       return p ? `<div><svg width="12" height="12" viewBox="0 0 12 12">${marker(s.shape, 6, 6, s.colour, 8)}</svg> ${s.name}: <b>${yFormat(p.y, true)}</b></div>` : '';
     }).join('');
-    tip.innerHTML = `<div class="tip-title">${xLabel} ${x}</div>${rows}`;
+    tip.innerHTML = `<div class="tip-title">${xLabel} ${xFormat(x)}</div>${rows}`;
     tip.hidden = false;
     const left = X(x) + 14 + 190 > width ? X(x) - 14 - 190 : X(x) + 14;
     tip.style.left = `${left}px`;

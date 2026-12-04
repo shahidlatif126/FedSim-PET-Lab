@@ -29,7 +29,7 @@
     <button role="tab" class="tab active" data-tab="threats">Threat Model Builder</button>
     <button role="tab" class="tab" data-tab="playground">Protocol Playground</button>
     <button role="tab" class="tab" data-tab="he">Encryption (HE)</button>
-    <button role="tab" class="tab" data-tab="smpc">Secret Sharing</button>
+    <button role="tab" class="tab" data-tab="smpc">Secret Sharing &amp; SecAgg</button>
     <button role="tab" class="tab" data-tab="zk">Zero-Knowledge</button>
     <a class="tab link" href="./tests.html">Self-tests</a>
   </nav>
@@ -83,9 +83,11 @@
     <section class="panel" id="panel-smpc">
       <div class="subnav" role="tablist">
         <button class="subtab active" data-sub="sm-explore">Share Explorer (Lab 4)</button>
+        <button class="subtab" data-sub="sm-arena">SecAgg Arena (Lab 5)</button>
         <button class="subtab" data-sub="sm-bench">One-round benchmark</button>
       </div>
       <div class="subpanel" id="sm-explore"></div>
+      <div class="subpanel" id="sm-arena" hidden></div>
       <div class="subpanel" id="sm-bench" hidden>
       <div class="intro">
         <h2>Secret-shared aggregation with dropouts</h2>

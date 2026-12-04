@@ -24,7 +24,7 @@ The lab is organised as **dashboards** (the tabs on the page) and **labs** (work
 | **Threat Model Builder** | Pick a scenario (hospitals, phones, banks) or tick threats; build a stack from 11 techniques; see a threats × techniques coverage matrix with a reason in every cell, conflict warnings, costs and a suggested stack |
 | **Protocol Playground** | Run one round (no protection, Paillier, CKKS, Shamir, ZK proof) with four clients and replay it message by message on a sequence chart; tick parties in the **attacker's view** (alone or colluding, with or without TLS) and everything they cannot read turns grey; click any message to see its bytes as a picture |
 | **Encryption (HE)** | **Encrypted training:** train a digit recogniser with federated learning while the server sums updates in the clear, under **Paillier**, or under **CKKS** (Microsoft SEAL); compare accuracy per round, time and bytes, and see what a plain update reveals. **HE Inspector:** choose CKKS or BFV parameters, see the 128-bit security check refuse unsafe settings, pack a model into slots, and apply operations while watching levels, noise budget, precision and ciphertext size. **One-round benchmark:** time a single encrypted round at larger sizes |
-| **Secret Sharing** | **Share Explorer:** split a handwritten digit with additive (n-of-n) or Shamir (t-of-n) sharing and see each share as noise; pick colluders on a threshold ring and see that too few shares fit *any* other digit; aggregate five clients with parties and clients dropping out, with a who-sends-to-whom table. **One-round benchmark:** Shamir aggregation at 10,000 weights |
+| **Secret Sharing & SecAgg** | **Share Explorer:** split a handwritten digit with additive (n-of-n) or Shamir (t-of-n) sharing and see each share as noise; pick colluders on a threshold ring and see that too few shares fit *any* other digit; aggregate five clients with parties and clients dropping out, with a who-sends-to-whom table. **SecAgg Arena:** run the real SecAgg and SecAgg+ protocols (Diffie–Hellman masks, encrypted Shamir shares, dropout recovery) with up to 150 clients; see the neighbour graph, the four rounds, the safety rule, and cost curves projected to 10,000 clients. **One-round benchmark:** Shamir aggregation at 10,000 weights |
 | **Zero-Knowledge** | Prove with a **Noir** circuit that an update's norm is ≤ *B*, verify it, and watch a cheating client fail |
 
 A shared **message log** records every message the protocols send: its size, a picture of its bytes,
@@ -38,8 +38,8 @@ and who can read it. Every dashboard is a view of that log.
 | [**2 · Adding encrypted numbers**](LAB2.md) | Can a server sum updates it cannot read? | ✅ Ready |
 | [**3 · Inside CKKS**](LAB3.md) | What do the parameters really control? | ✅ Ready |
 | [**4 · Splitting secrets**](LAB4.md) | How many colluders does it take? | ✅ Ready |
-| 5 · Secure aggregation at scale | What happens when clients drop out? | Next |
-| 6 · Proving without showing | Can we catch a poisoner we cannot see? | Planned |
+| [**5 · Secure aggregation at scale**](LAB5.md) | What happens when clients drop out? | ✅ Ready |
+| 6 · Proving without showing | Can we catch a poisoner we cannot see? | Next |
 | 7 · Capstone: design a PET stack | What would you deploy, and at what cost? | Planned |
 
 ## Measured performance (Chrome)
@@ -50,6 +50,8 @@ and who can read it. Every dashboard is a view of that log.
 | … with Paillier 2048-bit | 0.65 s per round | 4.0 KB (1.6×) | 5 × 10⁻⁵ |
 | … with CKKS N = 8192 | 20 ms per round | 384 KB (151×) | 2 × 10⁻⁸ |
 | Shamir n = 10, t = 6, 2 dropouts, 10,000 weights | ≈ 11 ms to share | 391 KB (10×) | 5 × 10⁻⁵ |
+| SecAgg, 50 clients, 1,000 weights, 10% dropout | 12 ms per client; server 42 ms | 10.3 KB up, 11.5 KB down | 1 × 10⁻⁴ |
+| SecAgg+, same, 12 neighbours | 3.4 ms per client; server 14 ms | 5.3 KB up, 2.9 KB down | 1 × 10⁻⁴ |
 | ZK norm proof (64 values, 28,680 gates), one thread | 3.3 s to prove, 1 s to verify | 14.3 KB proof | — |
 
 All three protections give exactly the same test accuracy in every round (92.9% after 10 rounds on the uneven split).
@@ -64,7 +66,7 @@ src/eventlog.js             the shared message-log format and the "who can read 
 src/threats.js              the Threat Model Builder's knowledge: threats × techniques, conflicts, suggestions
 src/sequence.js             sequence-chart layout for the Protocol Playground
 src/ui/                     threat-view.js, playground-view.js, training-view.js, inspector-view.js, share-view.js,
-                            linechart.js, workers.js
+                            arena-view.js, linechart.js, workers.js
 src/crypto/                 plain-agg.js, paillier-agg.js, ckks-agg.js, shamir.js, zk-norm.js, seal-loader.js,
                             norm_bound.json (compiled circuit)
 src/workers/                he.worker.js, smpc.worker.js, zk.worker.js (cryptography runs off the main thread)
@@ -73,10 +75,11 @@ src/fl/                     logreg.js (softmax regression), fedavg.js (FedAvg wi
 src/crypto/aggregators.js   plain / Paillier / CKKS summing with keys set up once
 src/crypto/he-inspector.js  HE Inspector engine: security check, CKKS levels and scale, BFV noise budget
 src/crypto/share-explorer.js  Share Explorer engine: splitting, rebuilding, "any other secret fits", dropouts
+src/crypto/secagg.js        SecAgg / SecAgg+ (WebCrypto ECDH, AES-GCM, AES-CTR masks), Harary graph, cost model
 src/fedsim/                 the FedSim Studio engine, reused unchanged
 circuits/norm_bound/        the Noir source of the norm-bound circuit (with its own tests)
 tests/                      fedsim-tests.js, pet-tests.js, run-node.mjs
-LAB1.md – LAB4.md           lab worksheets with teacher reference values
+LAB1.md – LAB5.md           lab worksheets with teacher reference values
 scripts/compile-circuit.mjs recompiles the circuit into src/crypto/norm_bound.json
 public/                     logo and icons
 .github/workflows/deploy.yml  test, build and deploy to GitHub Pages
@@ -84,13 +87,14 @@ public/                     logo and icons
 
 ## Self-tests
 
-95 tests: 44 carried over from FedSim Studio, plus 51 for the PET Lab: the event log and its
+100 tests: 44 carried over from FedSim Studio, plus 56 for the PET Lab: the event log and its
 "who can read it" rules (including collusion thresholds and TLS), Paillier packing, CKKS, Shamir
 sharing (prime, reconstruction, dropouts, collusion, uniformity), the circuit, the threat model
 (complete matrix, conflicts, scenario suggestions, every one of the 63 threat combinations), the sequence chart,
 the digits data, the model, encrypted training (Paillier and CKKS give exactly the plain accuracy every round), and the
 HE Inspector (security limits match SEAL, levels, scale vs precision, BFV noise budget), and the Share Explorer
-(every t-subset rebuilds; every (t − 1)-subset fits any other secret; dropout limits).
+(every t-subset rebuilds; every (t − 1)-subset fits any other secret; dropout limits), and secure aggregation (masks cancel,
+exact sums with 20% dropouts, aborts below threshold, never both shares of one client, cost-model growth rates).
 
 * In the browser: open **Self-tests** on the site.
 * On a computer with Node.js 22: `npm install`, then `npm test`.
@@ -133,9 +137,9 @@ The licence for the PET Lab code has not been chosen yet. All third-party librar
 ## Roadmap
 
 Done: Phase 0 (crypto spikes, event log, reused FL engine); Phase 1 (homomorphic encryption): Threat Model Builder,
-Protocol Playground, encrypted federated training, HE Inspector; and the first half of Phase 2: the SMPC Share Explorer.
-Labs 1–4 are ready.
+Protocol Playground, encrypted federated training, HE Inspector; Phase 2 (secret sharing and secure aggregation):
+SMPC Share Explorer and SecAgg Arena. Labs 1–5 are ready.
 
-Next: Lab 5 and the **Secure Aggregation Arena** — SecAgg (pairwise masks with Shamir-shared seeds for dropout recovery)
-and SecAgg+ (a sparse neighbour graph) raced as client numbers and dropout rates grow, with cost curves and a neighbour-graph
-view. Then Phase 3: zero-knowledge proofs in the ZKP Studio (Lab 6).
+Next, Phase 3 (zero-knowledge): Lab 6 and the **ZKP Studio** — proofs that each hidden update is within a norm bound,
+combined with secure aggregation so a poisoner can be stopped without anyone seeing its update; a circuit view, proof
+size and time, and a cheating-client gallery. Then Phase 4: the Trade-off Explorer, Pipeline Builder and capstone Lab 7.
